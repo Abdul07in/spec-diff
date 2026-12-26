@@ -1,0 +1,6 @@
+{
+  "name": "SpecDiff",
+  "description": "Pixel-to-pixel web UI visual regression workbench for comparing Figma designs and Figma Make hosted websites with real-time diff highlighting, detailed reports, and automated test scripts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

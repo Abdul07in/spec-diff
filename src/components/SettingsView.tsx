@@ -1,0 +1,473 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  AlertCircle,
+  Check,
+  CheckCircle2,
+  Copy,
+  ExternalLink,
+  Frame,
+  Link2,
+  Loader2,
+  LogOut,
+  ShieldCheck,
+  SlidersHorizontal,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { Alert, AlertDescription, AlertTitle } from '@/src/components/ui/alert';
+import { Avatar, AvatarFallback, AvatarImage } from '@/src/components/ui/avatar';
+import { Badge } from '@/src/components/ui/badge';
+import { Button } from '@/src/components/ui/button';
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/src/components/ui/card';
+import { Input } from '@/src/components/ui/input';
+import { Label } from '@/src/components/ui/label';
+import { Separator } from '@/src/components/ui/separator';
+import { Slider } from '@/src/components/ui/slider';
+import { Switch } from '@/src/components/ui/switch';
+import { isTrustedOAuthOrigin } from '../lib/oauthOrigin';
+import type { DiffOptions, FigmaAuthStatus } from '../types/diff';
+
+interface SettingsViewProps {
+  figmaStatus: FigmaAuthStatus;
+  onRefreshFigmaStatus: () => Promise<void>;
+  diffOptions: DiffOptions;
+  onChangeDiffOptions: (updater: (prev: DiffOptions) => DiffOptions) => void;
+}
+
+export function SettingsView({
+  figmaStatus,
+  onRefreshFigmaStatus,
+  diffOptions,
+  onChangeDiffOptions,
+}: SettingsViewProps) {
+  const [connecting, setConnecting] = useState(false);
+  const [disconnecting, setDisconnecting] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [copiedCallback, setCopiedCallback] = useState(false);
+
+  const popupRef = useRef<Window | null>(null);
+  const pollTimerRef = useRef<number | null>(null);
+
+  const callbackUrl =
+    figmaStatus.redirectUri ||
+    (typeof window !== 'undefined' ? `${window.location.origin}/auth/callback` : '/auth/callback');
+
+  const stopPolling = () => {
+    if (pollTimerRef.current !== null) {
+      window.clearInterval(pollTimerRef.current);
+      pollTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    const handleMessage = (event: MessageEvent) => {
+      if (!isTrustedOAuthOrigin(event.origin)) return;
+      if (!popupRef.current || event.source !== popupRef.current) return;
+
+      if (event.data?.type === 'OAUTH_AUTH_SUCCESS') {
+        stopPolling();
+        popupRef.current = null;
+        setConnecting(false);
+        setAuthError(null);
+        toast.success('Figma account connected');
+        void onRefreshFigmaStatus();
+      } else if (event.data?.type === 'OAUTH_AUTH_ERROR') {
+        stopPolling();
+        popupRef.current = null;
+        setConnecting(false);
+        setAuthError(event.data.error || 'Figma sign-in was not completed.');
+      }
+    };
+
+    window.addEventListener('message', handleMessage);
+    return () => {
+      window.removeEventListener('message', handleMessage);
+      stopPolling();
+    };
+  }, [onRefreshFigmaStatus]);
+
+  const handleConnectFigma = async () => {
+    setAuthError(null);
+    setConnecting(true);
+    try {
+      const response = await fetch('/api/auth/figma/url', { credentials: 'include' });
+      const data = (await response.json()) as { url?: string; error?: string };
+      if (!response.ok || !data.url) {
+        setConnecting(false);
+        setAuthError(
+          data.error ||
+            'Unable to start Figma OAuth sign-in. Ensure FIGMA_CLIENT_ID and FIGMA_CLIENT_SECRET are configured.',
+        );
+        return;
+      }
+
+      const popup = window.open(data.url, 'figma_oauth_popup', 'width=600,height=720');
+      if (!popup) {
+        setConnecting(false);
+        setAuthError('Popups were blocked by your browser. Please allow popups and try again.');
+        return;
+      }
+
+      popupRef.current = popup;
+      stopPolling();
+      pollTimerRef.current = window.setInterval(() => {
+        if (!popup.closed) return;
+        stopPolling();
+        popupRef.current = null;
+        setConnecting(false);
+        void onRefreshFigmaStatus();
+      }, 500);
+    } catch {
+      setConnecting(false);
+      setAuthError('Could not reach the server to initiate Figma connection.');
+    }
+  };
+
+  const handleDisconnectFigma = async () => {
+    setAuthError(null);
+    setDisconnecting(true);
+    try {
+      const res = await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'include',
+      });
+      if (!res.ok) {
+        setAuthError('Failed to disconnect Figma account.');
+      } else {
+        toast.info('Figma account disconnected');
+        await onRefreshFigmaStatus();
+      }
+    } catch {
+      setAuthError('Network error while disconnecting Figma account.');
+    } finally {
+      setDisconnecting(false);
+    }
+  };
+
+  const handleCopyCallback = async () => {
+    try {
+      await navigator.clipboard.writeText(callbackUrl);
+      setCopiedCallback(true);
+      toast.success('Redirect URI copied');
+      setTimeout(() => setCopiedCallback(false), 1800);
+    } catch {
+      setCopiedCallback(false);
+    }
+  };
+
+  const initials = figmaStatus.user?.handle
+    ? figmaStatus.user.handle
+        .split(/\s+/)
+        .map((p) => p[0])
+        .join('')
+        .slice(0, 2)
+        .toUpperCase()
+    : 'FG';
+
+  return (
+    <div className="p-4 sm:p-6 lg:p-8 max-w-[920px] mx-auto w-full space-y-6">
+      <div>
+        <h1 className="font-display text-[22px] font-bold tracking-tight text-foreground">
+          Settings
+        </h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Connect your Figma account to import design frames directly and configure default regression thresholds.
+        </p>
+      </div>
+
+      {/* Figma Integration Card */}
+      <Card className="gap-0 overflow-hidden shadow-xs">
+        <CardHeader className="border-b border-border pb-4 gap-3">
+          <div className="flex items-start gap-3 min-w-0 col-span-2 sm:col-span-1">
+            <div className="size-9 rounded-md bg-muted border border-border flex items-center justify-center shrink-0">
+              <Frame className="size-4 text-foreground" aria-hidden="true" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <CardTitle className="text-[15px]">Figma Account</CardTitle>
+                <Badge
+                  variant={
+                    figmaStatus.connected
+                      ? 'success'
+                      : figmaStatus.serverTokenConfigured
+                        ? 'info'
+                        : 'secondary'
+                  }
+                  data-testid="figma-connection-status"
+                  className="sm:hidden shrink-0"
+                >
+                  {figmaStatus.connected && <CheckCircle2 className="size-3" aria-hidden="true" />}
+                  {figmaStatus.connected
+                    ? 'Connected'
+                    : figmaStatus.serverTokenConfigured
+                      ? 'Server token'
+                      : 'Not connected'}
+                </Badge>
+              </div>
+              <CardDescription className="text-xs mt-1">
+                OAuth 2.0 integration · read-only access to user profile and design frames
+              </CardDescription>
+            </div>
+          </div>
+          <CardAction className="hidden sm:block">
+            <Badge
+              variant={
+                figmaStatus.connected
+                  ? 'success'
+                  : figmaStatus.serverTokenConfigured
+                    ? 'info'
+                    : 'secondary'
+              }
+            >
+              {figmaStatus.connected && <CheckCircle2 className="size-3" aria-hidden="true" />}
+              {figmaStatus.connected
+                ? 'Connected'
+                : figmaStatus.serverTokenConfigured
+                  ? 'Server token active'
+                  : 'Not connected'}
+            </Badge>
+          </CardAction>
+        </CardHeader>
+
+        <CardContent className="pt-5 space-y-5">
+          {figmaStatus.connected && figmaStatus.user ? (
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-3 min-w-0">
+                <Avatar className="size-10">
+                  {figmaStatus.user.imgUrl && (
+                    <AvatarImage
+                      src={figmaStatus.user.imgUrl}
+                      alt={`${figmaStatus.user.handle} avatar`}
+                      referrerPolicy="no-referrer"
+                    />
+                  )}
+                  <AvatarFallback>{initials}</AvatarFallback>
+                </Avatar>
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold text-foreground truncate">
+                    {figmaStatus.user.handle}
+                  </div>
+                  {figmaStatus.user.email && (
+                    <div className="text-xs text-muted-foreground truncate">
+                      {figmaStatus.user.email}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleDisconnectFigma}
+                disabled={disconnecting}
+                className="w-full sm:w-auto hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200"
+              >
+                {disconnecting ? (
+                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <LogOut className="size-4" aria-hidden="true" />
+                )}
+                {disconnecting ? 'Disconnecting...' : 'Disconnect'}
+              </Button>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <p className="text-[13px] text-muted-foreground max-w-lg leading-relaxed">
+                Authorize SpecDiff with your Figma account to fetch high-resolution design frames straight from any Figma file URL inside the New Comparison dialog.
+              </p>
+
+              <Button type="button" onClick={handleConnectFigma} disabled={connecting} className="w-full sm:w-auto">
+                {connecting ? (
+                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Link2 className="size-4" aria-hidden="true" />
+                )}
+                {connecting ? 'Waiting for Figma...' : 'Connect with Figma'}
+              </Button>
+            </div>
+          )}
+
+          {authError && (
+            <Alert variant="destructive">
+              <AlertCircle className="size-4" aria-hidden="true" />
+              <AlertTitle>Connection Error</AlertTitle>
+              <AlertDescription>{authError}</AlertDescription>
+            </Alert>
+          )}
+
+          {!figmaStatus.connected && (
+            <>
+              <Separator />
+              <div className="space-y-3 text-xs text-muted-foreground">
+                <div className="flex items-center gap-1.5 font-semibold text-foreground">
+                  <ShieldCheck className="size-4 text-primary" aria-hidden="true" />
+                  {figmaStatus.oauthConfigured ? 'Registered callback URL' : 'OAuth app setup details'}
+                </div>
+                <p className="leading-relaxed">
+                  {figmaStatus.oauthConfigured ? (
+                    <>
+                      If Figma shows &ldquo;Invalid redirect uri&rdquo;, add this exact URL (no trailing slash) under{' '}
+                      <strong className="text-foreground font-medium">Callback URLs</strong> in your{' '}
+                      <a
+                        href="https://www.figma.com/developers/apps"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-primary hover:underline inline-flex items-center gap-0.5 font-medium"
+                      >
+                        Figma Developer Dashboard
+                        <ExternalLink className="size-3" aria-hidden="true" />
+                      </a>
+                      . Also ensure <code className="font-mono text-foreground">current_user:read</code> and{' '}
+                      <code className="font-mono text-foreground">file_content:read</code> scopes are enabled.
+                    </>
+                  ) : (
+                    <>
+                      To enable one-click OAuth sign-in, register an app in the{' '}
+                      <a
+                        href="https://www.figma.com/developers/apps"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-primary hover:underline inline-flex items-center gap-0.5 font-medium"
+                      >
+                        Figma Developer Dashboard
+                        <ExternalLink className="size-3" aria-hidden="true" />
+                      </a>
+                      , add this redirect URI, and save <code className="font-mono text-foreground">FIGMA_CLIENT_ID</code> and{' '}
+                      <code className="font-mono text-foreground">FIGMA_CLIENT_SECRET</code> in your server environment secrets.
+                    </>
+                  )}
+                </p>
+                <div className="flex items-center gap-2">
+                  <code className="flex-1 min-w-0 truncate rounded-md border border-border bg-muted/50 px-3 py-2 font-mono text-xs text-foreground">
+                    {callbackUrl}
+                  </code>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleCopyCallback}
+                    className="shrink-0"
+                  >
+                    {copiedCallback ? (
+                      <Check className="size-3.5 text-emerald-700" aria-hidden="true" />
+                    ) : (
+                      <Copy className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                    )}
+                    {copiedCallback ? 'Copied' : 'Copy'}
+                  </Button>
+                </div>
+                {!figmaStatus.oauthConfigured && (
+                  <p className="text-[11px] text-muted-foreground">
+                    No OAuth app yet? You can continue uploading PNG/JPG/WebP/SVG exports directly from Figma at any time.
+                  </p>
+                )}
+              </div>
+            </>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Default Regression Threshold Policy */}
+      <Card className="gap-0 overflow-hidden shadow-xs">
+        <CardHeader className="border-b border-border pb-4">
+          <div className="flex items-center gap-3">
+            <div className="size-9 rounded-md bg-muted border border-border flex items-center justify-center shrink-0">
+              <SlidersHorizontal className="size-4 text-foreground" aria-hidden="true" />
+            </div>
+            <div>
+              <CardTitle className="text-[15px]">Default Regression Policy</CardTitle>
+              <CardDescription className="text-xs mt-1">
+                Applied automatically across real-time comparisons and generated test scripts.
+              </CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+
+        <CardContent className="pt-5 grid grid-cols-1 sm:grid-cols-2 gap-6">
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor="pref-threshold">Perceptual YIQ Threshold</Label>
+              <Badge variant="outline" className="font-mono text-[11px] tabular-nums">
+                {diffOptions.threshold.toFixed(2)}
+              </Badge>
+            </div>
+            <Slider
+              id="pref-threshold"
+              min={0}
+              max={0.4}
+              step={0.01}
+              value={[diffOptions.threshold]}
+              onValueChange={([val]) =>
+                onChangeDiffOptions((prev) => ({ ...prev, threshold: val }))
+              }
+            />
+            <p className="text-[11px] text-muted-foreground">
+              Lower values catch subtle 1-step shade shifts; higher values tolerate minor rendering variance.
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="pref-fail-budget">Fail Mismatch Budget (%)</Label>
+            <Input
+              id="pref-fail-budget"
+              type="number"
+              min={0.1}
+              max={50}
+              step={0.1}
+              value={diffOptions.failThresholdPercent}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                if (!Number.isFinite(v) || v <= 0) return;
+                onChangeDiffOptions((prev) => ({
+                  ...prev,
+                  failThresholdPercent: Math.min(50, Math.max(0.1, v)),
+                  warnThresholdPercent: Math.min(prev.warnThresholdPercent, Math.max(0.05, v * 0.5)),
+                }));
+              }}
+              className="font-mono tabular-nums"
+            />
+            <p className="text-[11px] text-muted-foreground">
+              Runs exceeding this percentage of differing pixels are marked Failed.
+            </p>
+          </div>
+
+          <div className="sm:col-span-2">
+            <Separator className="mb-4" />
+            <div className="flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <Label htmlFor="pref-aa-skip" className="text-[13px] font-medium text-foreground cursor-pointer">
+                  Ignore sub-pixel anti-aliasing
+                </Label>
+                <div className="text-xs text-muted-foreground mt-0.5">
+                  Skip font-smoothing edge pixels when computing mismatch totals.
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="hidden sm:inline text-xs text-muted-foreground">
+                  {diffOptions.ignoreAntialiasing ? 'Enabled' : 'Disabled'}
+                </span>
+                <Switch
+                  id="pref-aa-skip"
+                  checked={diffOptions.ignoreAntialiasing}
+                  onCheckedChange={(checked) =>
+                    onChangeDiffOptions((prev) => ({
+                      ...prev,
+                      ignoreAntialiasing: checked,
+                    }))
+                  }
+                />
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
