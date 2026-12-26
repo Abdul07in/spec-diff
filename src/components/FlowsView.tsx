@@ -606,7 +606,7 @@ export function FlowsView({
                       size="icon-xs"
                       onClick={() => removeStep(step.id)}
                       aria-label="Remove step"
-                      className="text-muted-foreground hover:text-rose-700"
+                      className="text-muted-foreground hover:text-rose-700 dark:hover:text-rose-400"
                     >
                       <Trash2 className="size-3.5" aria-hidden="true" />
                     </Button>
@@ -930,9 +930,9 @@ export function FlowsView({
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     {result.ok ? (
-                      <CheckCircle2 className="size-4 text-emerald-600 shrink-0" aria-hidden="true" />
+                      <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
                     ) : (
-                      <XCircle className="size-4 text-rose-600 shrink-0" aria-hidden="true" />
+                      <XCircle className="size-4 text-rose-600 dark:text-rose-400 shrink-0" aria-hidden="true" />
                     )}
                     <span className="text-sm font-semibold text-foreground truncate">
                       {label}
@@ -951,9 +951,9 @@ export function FlowsView({
                     >
                       <div className="min-w-0 flex items-start gap-2">
                         {s.status === 'passed' ? (
-                          <CheckCircle2 className="size-3.5 text-emerald-600 shrink-0 mt-0.5" aria-hidden="true" />
+                          <CheckCircle2 className="size-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
                         ) : s.status === 'failed' ? (
-                          <XCircle className="size-3.5 text-rose-600 shrink-0 mt-0.5" aria-hidden="true" />
+                          <XCircle className="size-3.5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" aria-hidden="true" />
                         ) : (
                           <span className="size-3 rounded-full border border-border shrink-0 mt-0.5" aria-hidden="true" />
                         )}
@@ -965,7 +965,7 @@ export function FlowsView({
                             {s.detail}
                           </div>
                           {s.error && (
-                            <p className="text-[11px] text-rose-700 mt-0.5">{s.error}</p>
+                            <p className="text-[11px] text-rose-700 dark:text-rose-400 mt-0.5">{s.error}</p>
                           )}
                         </div>
                       </div>

@@ -354,7 +354,7 @@ export function AuthConfigSection({
 
           {value.mode !== 'none' && (
             <div className="flex items-start gap-2 rounded-md bg-muted/50 px-2.5 py-2 text-[11px] text-muted-foreground">
-              <ShieldCheck className="size-3.5 text-emerald-600 shrink-0 mt-0.5" aria-hidden="true" />
+              <ShieldCheck className="size-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
               <span>
                 Credentials, cookies, and tokens stay in memory for this run only and are never saved to browser history or exported scripts.
               </span>

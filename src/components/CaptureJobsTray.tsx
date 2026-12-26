@@ -102,9 +102,9 @@ export function CaptureJobsTray({
           {activeCount > 0 ? (
             <Loader2 className="size-4 animate-spin text-primary shrink-0" aria-hidden="true" />
           ) : jobs.some((j) => j.status === 'failed') ? (
-            <XCircle className="size-4 text-rose-600 shrink-0" aria-hidden="true" />
+            <XCircle className="size-4 text-rose-600 dark:text-rose-400 shrink-0" aria-hidden="true" />
           ) : (
-            <CheckCircle2 className="size-4 text-emerald-600 shrink-0" aria-hidden="true" />
+            <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
           )}
           <span className="truncate text-xs font-semibold text-foreground">
             {activeCount > 0
@@ -227,9 +227,9 @@ export function CaptureJobsTray({
                           {leg.status === 'capturing' ? (
                             <Loader2 className="size-3 animate-spin text-primary shrink-0" aria-hidden="true" />
                           ) : leg.status === 'done' ? (
-                            <CheckCircle2 className="size-3 text-emerald-600 shrink-0" aria-hidden="true" />
+                            <CheckCircle2 className="size-3 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
                           ) : leg.status === 'failed' ? (
-                            <XCircle className="size-3 text-rose-600 shrink-0" aria-hidden="true" />
+                            <XCircle className="size-3 text-rose-600 dark:text-rose-400 shrink-0" aria-hidden="true" />
                           ) : (
                             <span className="size-2 rounded-full bg-border shrink-0 ml-0.5" aria-hidden="true" />
                           )}
@@ -254,7 +254,7 @@ export function CaptureJobsTray({
                 )}
 
                 {job.error && (
-                  <p className="rounded-md bg-destructive/10 px-2 py-1.5 text-[11px] text-rose-700 leading-snug">
+                  <p className="rounded-md bg-destructive/10 px-2 py-1.5 text-[11px] text-rose-700 dark:text-rose-300 leading-snug">
                     {job.error}
                   </p>
                 )}
@@ -268,7 +268,7 @@ export function CaptureJobsTray({
                         variant="ghost"
                         size="xs"
                         onClick={() => onCancelJob(job.id)}
-                        className="h-6 px-2 text-muted-foreground hover:text-rose-700"
+                        className="h-6 px-2 text-muted-foreground hover:text-rose-700 dark:hover:text-rose-400"
                       >
                         <Ban className="size-3" aria-hidden="true" />
                         Cancel

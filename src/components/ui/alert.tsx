@@ -9,11 +9,11 @@ const alertVariants = cva(
       variant: {
         default: 'bg-card text-card-foreground border-border',
         destructive:
-          'text-rose-800 bg-rose-50 border-rose-200 [&>svg]:text-rose-600 *:data-[slot=alert-description]:text-rose-700',
+          'text-rose-800 bg-rose-50 border-rose-200 [&>svg]:text-rose-600 *:data-[slot=alert-description]:text-rose-700 dark:text-rose-200 dark:bg-rose-950/50 dark:border-rose-900/70 dark:[&>svg]:text-rose-400 dark:*:data-[slot=alert-description]:text-rose-300',
         warning:
-          'text-amber-900 bg-amber-50/80 border-amber-200 [&>svg]:text-amber-600 *:data-[slot=alert-description]:text-amber-800',
+          'text-amber-900 bg-amber-50/80 border-amber-200 [&>svg]:text-amber-600 *:data-[slot=alert-description]:text-amber-800 dark:text-amber-200 dark:bg-amber-950/45 dark:border-amber-900/70 dark:[&>svg]:text-amber-400 dark:*:data-[slot=alert-description]:text-amber-300',
         success:
-          'text-emerald-900 bg-emerald-50/80 border-emerald-200 [&>svg]:text-emerald-600 *:data-[slot=alert-description]:text-emerald-800',
+          'text-emerald-900 bg-emerald-50/80 border-emerald-200 [&>svg]:text-emerald-600 *:data-[slot=alert-description]:text-emerald-800 dark:text-emerald-200 dark:bg-emerald-950/45 dark:border-emerald-900/70 dark:[&>svg]:text-emerald-400 dark:*:data-[slot=alert-description]:text-emerald-300',
       },
     },
     defaultVariants: {

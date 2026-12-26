@@ -492,7 +492,7 @@ export function EditRunModal({
               </div>
               {checkResult?.target === 'single' && checkResult.data.ok && (
                 <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                  <CheckCircle2 className="size-3.5 text-emerald-600" aria-hidden="true" />
+                  <CheckCircle2 className="size-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                   <span>
                     HTTP {checkResult.data.statusCode} · {checkResult.data.responseTimeMs} ms
                     {checkResult.data.title ? ` · ${checkResult.data.title}` : ''}
@@ -660,7 +660,7 @@ export function EditRunModal({
                       setBaselineSrc('');
                       setBaselineName('');
                     }}
-                    className="size-5 text-muted-foreground hover:text-rose-700"
+                    className="size-5 text-muted-foreground hover:text-rose-700 dark:hover:text-rose-400"
                   >
                     <Trash2 className="size-3" aria-hidden="true" />
                   </Button>
@@ -708,7 +708,7 @@ export function EditRunModal({
                       setActualSrc('');
                       setActualName('');
                     }}
-                    className="size-5 text-muted-foreground hover:text-rose-700"
+                    className="size-5 text-muted-foreground hover:text-rose-700 dark:hover:text-rose-400"
                   >
                     <Trash2 className="size-3" aria-hidden="true" />
                   </Button>

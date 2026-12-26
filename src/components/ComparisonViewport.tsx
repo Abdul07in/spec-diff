@@ -335,9 +335,9 @@ export function ComparisonViewport({
               {activeJob.legs.map((leg) => (
                 <span key={leg.role} className="inline-flex items-center gap-1.5">
                   {leg.status === 'done' ? (
-                    <CheckCircle2 className="size-3.5 text-emerald-600" aria-hidden="true" />
+                    <CheckCircle2 className="size-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                   ) : leg.status === 'failed' ? (
-                    <XCircle className="size-3.5 text-rose-600" aria-hidden="true" />
+                    <XCircle className="size-3.5 text-rose-600 dark:text-rose-400" aria-hidden="true" />
                   ) : (
                     <Loader2 className="size-3.5 animate-spin text-primary" aria-hidden="true" />
                   )}
@@ -357,7 +357,7 @@ export function ComparisonViewport({
         )}
         <Alert className="flex flex-wrap items-center justify-between gap-3 bg-card border-border py-2.5 px-3 sm:px-4">
           <div className="flex items-center gap-2.5 text-xs text-muted-foreground min-w-0">
-            <AlertTriangle className="size-4 text-amber-600 shrink-0" aria-hidden="true" />
+            <AlertTriangle className="size-4 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
             <AlertDescription className="text-xs text-muted-foreground">
               {isDualLive
                 ? 'Live dual-environment comparison active. Capture screenshots to compute exact pixel-to-pixel mismatch percentages.'
@@ -531,9 +531,9 @@ export function ComparisonViewport({
             {activeJob.legs.map((leg) => (
               <span key={leg.role} className="inline-flex items-center gap-1.5">
                 {leg.status === 'done' ? (
-                  <CheckCircle2 className="size-3.5 text-emerald-600" aria-hidden="true" />
+                  <CheckCircle2 className="size-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                 ) : leg.status === 'failed' ? (
-                  <XCircle className="size-3.5 text-rose-600" aria-hidden="true" />
+                  <XCircle className="size-3.5 text-rose-600 dark:text-rose-400" aria-hidden="true" />
                 ) : (
                   <Loader2 className="size-3.5 animate-spin text-primary" aria-hidden="true" />
                 )}
@@ -642,7 +642,7 @@ export function ComparisonViewport({
               <figure>
                 <figcaption className="flex items-center justify-between gap-2 px-3.5 py-2 border-b border-border text-xs">
                   <span className="font-medium text-foreground truncate">Pixel Diff Map</span>
-                  <span className="font-mono text-rose-700 tabular-nums shrink-0">
+                  <span className="font-mono text-rose-700 dark:text-rose-400 tabular-nums shrink-0">
                     {run.mismatchedPixels.toLocaleString()} differing pixels
                   </span>
                 </figcaption>

@@ -48,10 +48,10 @@ function statusMeta(status: RegressionStatus, isLive?: boolean): {
   cls: string;
   icon: typeof CheckCircle2;
 } {
-  if (isLive) return { label: 'Live', cls: 'text-sky-700', icon: Radio };
-  if (status === 'passed') return { label: 'Passed', cls: 'text-emerald-700', icon: CheckCircle2 };
-  if (status === 'warning') return { label: 'Review', cls: 'text-amber-700', icon: AlertTriangle };
-  return { label: 'Failed', cls: 'text-rose-700', icon: XCircle };
+  if (isLive) return { label: 'Live', cls: 'text-sky-700 dark:text-sky-400', icon: Radio };
+  if (status === 'passed') return { label: 'Passed', cls: 'text-emerald-700 dark:text-emerald-400', icon: CheckCircle2 };
+  if (status === 'warning') return { label: 'Review', cls: 'text-amber-700 dark:text-amber-400', icon: AlertTriangle };
+  return { label: 'Failed', cls: 'text-rose-700 dark:text-rose-400', icon: XCircle };
 }
 
 const NAV_ITEMS: { id: ActiveTab; label: string; icon: typeof ScanSearch }[] = [

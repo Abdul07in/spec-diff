@@ -783,7 +783,7 @@ export function NewComparisonModal({
               </div>
               {siteResult && siteResult.ok && (
                 <Alert className="py-2.5 px-3 bg-muted/40">
-                  <CheckCircle2 className="size-4 text-emerald-600" aria-hidden="true" />
+                  <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                   <AlertDescription className="text-xs">
                     <span className="font-medium text-foreground">
                       HTTP {siteResult.statusCode} · {siteResult.responseTimeMs} ms

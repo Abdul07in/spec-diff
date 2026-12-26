@@ -116,26 +116,26 @@ export function XRayDomTree({
             className="flex flex-1 min-w-0 items-center gap-1 text-left truncate cursor-pointer"
           >
             <span className="text-primary shrink-0">&lt;{node.tag}</span>
-            {node.domId && <span className="text-amber-700 shrink-0">#{node.domId}</span>}
+            {node.domId && <span className="text-amber-700 dark:text-amber-400 shrink-0">#{node.domId}</span>}
             {node.classes.length > 0 && (
-              <span className="text-emerald-700 truncate">
+              <span className="text-emerald-700 dark:text-emerald-400 truncate">
                 .{node.classes.slice(0, 2).join('.')}
               </span>
             )}
             <span className="text-primary shrink-0">&gt;</span>
 
             {node.layout.isFlex && (
-              <Badge variant="secondary" className="ml-1 px-1 py-0 h-4 text-[9px] font-mono bg-violet-50 text-violet-700 border-violet-200 shrink-0">
+              <Badge variant="secondary" className="ml-1 px-1 py-0 h-4 text-[9px] font-mono bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/60 dark:text-violet-300 dark:border-violet-800/70 shrink-0">
                 flex
               </Badge>
             )}
             {node.layout.isGrid && (
-              <Badge variant="secondary" className="ml-1 px-1 py-0 h-4 text-[9px] font-mono bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200 shrink-0">
+              <Badge variant="secondary" className="ml-1 px-1 py-0 h-4 text-[9px] font-mono bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200 dark:bg-fuchsia-950/60 dark:text-fuchsia-300 dark:border-fuchsia-800/70 shrink-0">
                 grid
               </Badge>
             )}
             {node.inShadowRoot && (
-              <Badge variant="secondary" className="ml-1 px-1 py-0 h-4 text-[9px] font-mono bg-teal-50 text-teal-700 border-teal-200 shrink-0">
+              <Badge variant="secondary" className="ml-1 px-1 py-0 h-4 text-[9px] font-mono bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800/70 shrink-0">
                 shadow
               </Badge>
             )}

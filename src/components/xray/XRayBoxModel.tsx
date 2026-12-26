@@ -32,11 +32,11 @@ export function XRayBoxModel({ node, hoveredBand, onHoverBand }: XRayBoxModelPro
         className={cn(
           'relative rounded-md border border-dashed px-7 py-6 transition-colors select-none font-mono text-[11px]',
           hoveredBand === 'margin'
-            ? 'border-orange-500 bg-orange-100 text-orange-950'
-            : 'border-orange-300 bg-orange-50/70 text-orange-800',
+            ? 'border-orange-500 bg-orange-100 text-orange-950 dark:border-orange-400 dark:bg-orange-500/25 dark:text-orange-100'
+            : 'border-orange-300 bg-orange-50/70 text-orange-800 dark:border-orange-500/50 dark:bg-orange-950/35 dark:text-orange-300',
         )}
       >
-        <span className="absolute left-2 top-1 text-[9px] uppercase tracking-wider text-orange-700/90">
+        <span className="absolute left-2 top-1 text-[9px] uppercase tracking-wider text-orange-700/90 dark:text-orange-300/90">
           margin
         </span>
         <span className="absolute left-1/2 top-1 -translate-x-1/2">{fmt(margin.top)}</span>
@@ -54,11 +54,11 @@ export function XRayBoxModel({ node, hoveredBand, onHoverBand }: XRayBoxModelPro
           className={cn(
             'relative rounded-sm border px-7 py-6 transition-colors',
             hoveredBand === 'border'
-              ? 'border-amber-500 bg-amber-100 text-amber-950'
-              : 'border-amber-300 bg-amber-50/80 text-amber-800',
+              ? 'border-amber-500 bg-amber-100 text-amber-950 dark:border-amber-400 dark:bg-amber-500/25 dark:text-amber-100'
+              : 'border-amber-300 bg-amber-50/80 text-amber-800 dark:border-amber-500/50 dark:bg-amber-950/35 dark:text-amber-300',
           )}
         >
-          <span className="absolute left-2 top-1 text-[9px] uppercase tracking-wider text-amber-700/90">
+          <span className="absolute left-2 top-1 text-[9px] uppercase tracking-wider text-amber-700/90 dark:text-amber-300/90">
             border
           </span>
           <span className="absolute left-1/2 top-1 -translate-x-1/2">{fmt(border.top)}</span>
@@ -76,11 +76,11 @@ export function XRayBoxModel({ node, hoveredBand, onHoverBand }: XRayBoxModelPro
             className={cn(
               'relative rounded-sm border border-dashed px-7 py-6 transition-colors',
               hoveredBand === 'padding'
-                ? 'border-emerald-500 bg-emerald-100 text-emerald-950'
-                : 'border-emerald-300 bg-emerald-50/80 text-emerald-800',
+                ? 'border-emerald-500 bg-emerald-100 text-emerald-950 dark:border-emerald-400 dark:bg-emerald-500/25 dark:text-emerald-100'
+                : 'border-emerald-300 bg-emerald-50/80 text-emerald-800 dark:border-emerald-500/50 dark:bg-emerald-950/35 dark:text-emerald-300',
             )}
           >
-            <span className="absolute left-2 top-1 text-[9px] uppercase tracking-wider text-emerald-700/90">
+            <span className="absolute left-2 top-1 text-[9px] uppercase tracking-wider text-emerald-700/90 dark:text-emerald-300/90">
               padding
             </span>
             <span className="absolute left-1/2 top-1 -translate-x-1/2">{fmt(padding.top)}</span>
@@ -123,13 +123,13 @@ export function XRayBoxModel({ node, hoveredBand, onHoverBand }: XRayBoxModelPro
           </div>
         </Card>
         <Card className="p-2.5 gap-0.5 shadow-none bg-muted/40">
-          <div className="font-sans text-[11px] text-orange-700">Margin TRBL</div>
+          <div className="font-sans text-[11px] text-orange-700 dark:text-orange-400">Margin TRBL</div>
           <div className="text-foreground tabular-nums">
             {margin.top} / {margin.right} / {margin.bottom} / {margin.left}
           </div>
         </Card>
         <Card className="p-2.5 gap-0.5 shadow-none bg-muted/40">
-          <div className="font-sans text-[11px] text-emerald-700">Padding TRBL</div>
+          <div className="font-sans text-[11px] text-emerald-700 dark:text-emerald-400">Padding TRBL</div>
           <div className="text-foreground tabular-nums">
             {padding.top} / {padding.right} / {padding.bottom} / {padding.left}
           </div>

@@ -152,17 +152,17 @@ export function HistoryView({
             <Activity className="size-3.5 shrink-0" aria-hidden="true" />
           </div>
           <div className="font-mono text-base sm:text-[19px] font-semibold tabular-nums whitespace-nowrap">
-            <span className="text-emerald-700">{counts.passed}</span>
+            <span className="text-emerald-700 dark:text-emerald-400">{counts.passed}</span>
             <span className="text-muted-foreground mx-1">/</span>
-            <span className="text-amber-700">{counts.warning}</span>
+            <span className="text-amber-700 dark:text-amber-400">{counts.warning}</span>
             <span className="text-muted-foreground mx-1">/</span>
-            <span className="text-rose-700">{counts.failed}</span>
+            <span className="text-rose-700 dark:text-rose-400">{counts.failed}</span>
           </div>
         </Card>
         <Card className="p-4 gap-1.5 shadow-xs">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
             <span>Average Visual Match</span>
-            <CheckCircle2 className="size-3.5 text-emerald-600" aria-hidden="true" />
+            <CheckCircle2 className="size-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
           </div>
           <div className="font-mono text-[22px] font-semibold tabular-nums text-foreground">
             {counts.avgMatch.toFixed(2)}%
@@ -326,7 +326,7 @@ export function HistoryView({
                           size="icon-xs"
                           onClick={() => onDeleteRun(run.id)}
                           aria-label={`Delete ${run.title}`}
-                          className="text-muted-foreground hover:text-rose-700 hover:bg-rose-50"
+                          className="text-muted-foreground hover:text-rose-700 hover:bg-rose-50 dark:hover:text-rose-300 dark:hover:bg-rose-950/50"
                         >
                           <Trash2 className="size-3.5" aria-hidden="true" />
                         </Button>

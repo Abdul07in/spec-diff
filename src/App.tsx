@@ -10,14 +10,17 @@ import {
   ImageUp,
   Loader2,
   Menu,
+  Moon,
   PanelLeftClose,
   PanelLeftOpen,
   Pencil,
   Plus,
   RefreshCw,
   ScanEye,
+  Sun,
 } from 'lucide-react';
 import { Button } from '@/src/components/ui/button';
+import { useTheme } from './components/ThemeProvider';
 import { Sidebar, type ActiveTab } from './components/Sidebar';
 import type { EditRunPayload } from './components/EditRunModal';
 import type {
@@ -210,6 +213,7 @@ const LAUNCHER_CARDS: {
 ];
 
 export default function App() {
+  const { resolvedTheme, toggleTheme } = useTheme();
   const [activeTab, setActiveTab] = useState<ActiveTab>('compare');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -1568,6 +1572,22 @@ export default function App() {
                 </Button>
               </>
             )}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={toggleTheme}
+              aria-label={resolvedTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={resolvedTheme === 'dark' ? 'Light mode' : 'Dark mode'}
+              data-testid="theme-toggle-button"
+              className="text-muted-foreground hover:text-foreground shrink-0"
+            >
+              {resolvedTheme === 'dark' ? (
+                <Sun className="size-4" aria-hidden="true" />
+              ) : (
+                <Moon className="size-4" aria-hidden="true" />
+              )}
+            </Button>
             <Button
               type="button"
               size="sm"

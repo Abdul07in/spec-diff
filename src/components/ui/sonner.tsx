@@ -1,9 +1,13 @@
+'use client';
+
 import { Toaster as SonnerToaster, type ToasterProps } from 'sonner';
+import { useTheme } from '@/src/components/ThemeProvider';
 
 export function Toaster(props: ToasterProps) {
+  const { resolvedTheme } = useTheme();
   return (
     <SonnerToaster
-      theme="light"
+      theme={resolvedTheme}
       position="bottom-right"
       richColors
       toastOptions={{

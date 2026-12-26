@@ -9,8 +9,11 @@ import {
   Link2,
   Loader2,
   LogOut,
+  Monitor,
+  Moon,
   ShieldCheck,
   SlidersHorizontal,
+  Sun,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Alert, AlertDescription, AlertTitle } from '@/src/components/ui/alert';
@@ -30,7 +33,9 @@ import { Label } from '@/src/components/ui/label';
 import { Separator } from '@/src/components/ui/separator';
 import { Slider } from '@/src/components/ui/slider';
 import { Switch } from '@/src/components/ui/switch';
+import { cn } from '@/src/lib/utils';
 import { isTrustedOAuthOrigin } from '../lib/oauthOrigin';
+import { useTheme, type ThemeMode } from './ThemeProvider';
 import type { DiffOptions, FigmaAuthStatus } from '../types/diff';
 
 interface SettingsViewProps {
@@ -46,6 +51,7 @@ export function SettingsView({
   diffOptions,
   onChangeDiffOptions,
 }: SettingsViewProps) {
+  const { theme, resolvedTheme, setTheme } = useTheme();
   const [connecting, setConnecting] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -181,6 +187,70 @@ export function SettingsView({
         </p>
       </div>
 
+      {/* Appearance / Theme Card */}
+      <Card className="gap-0 overflow-hidden shadow-xs">
+        <CardHeader className="border-b border-border pb-4">
+          <div className="flex items-center gap-3">
+            <div className="size-9 rounded-md bg-muted border border-border flex items-center justify-center shrink-0">
+              {resolvedTheme === 'dark' ? (
+                <Moon className="size-4 text-foreground" aria-hidden="true" />
+              ) : (
+                <Sun className="size-4 text-foreground" aria-hidden="true" />
+              )}
+            </div>
+            <div>
+              <CardTitle className="text-[15px]">Appearance</CardTitle>
+              <CardDescription className="text-xs mt-1">
+                Choose light mode, dark mode, or follow your operating system preference.
+              </CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="pt-5">
+          <div className="grid grid-cols-3 gap-2.5" role="radiogroup" aria-label="Color theme">
+            {(
+              [
+                { id: 'light', label: 'Light', desc: 'Crisp bright studio', icon: Sun },
+                { id: 'dark', label: 'Dark', desc: 'Low-glare slate UI', icon: Moon },
+                { id: 'system', label: 'System', desc: 'Match OS setting', icon: Monitor },
+              ] as { id: ThemeMode; label: string; desc: string; icon: typeof Sun }[]
+            ).map((opt) => {
+              const Icon = opt.icon;
+              const selected = theme === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  data-testid={`theme-option-${opt.id}`}
+                  onClick={() => setTheme(opt.id)}
+                  className={cn(
+                    'flex flex-col items-start gap-1.5 rounded-lg border p-3 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    selected
+                      ? 'border-primary bg-accent text-accent-foreground'
+                      : 'border-border bg-card text-foreground hover:bg-muted/60',
+                  )}
+                >
+                  <span className="flex items-center gap-2 text-[13px] font-semibold">
+                    <Icon className="size-4 shrink-0" aria-hidden="true" />
+                    {opt.label}
+                  </span>
+                  <span
+                    className={cn(
+                      'text-[11px] leading-snug',
+                      selected ? 'text-accent-foreground/85' : 'text-muted-foreground',
+                    )}
+                  >
+                    {opt.desc}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </CardContent>
+      </Card>
+
       {/* Figma Integration Card */}
       <Card className="gap-0 overflow-hidden shadow-xs">
         <CardHeader className="border-b border-border pb-4 gap-3">
@@ -267,7 +337,7 @@ export function SettingsView({
                 size="sm"
                 onClick={handleDisconnectFigma}
                 disabled={disconnecting}
-                className="w-full sm:w-auto hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200"
+                className="w-full sm:w-auto hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 dark:hover:bg-rose-950/50 dark:hover:text-rose-300 dark:hover:border-rose-900"
               >
                 {disconnecting ? (
                   <Loader2 className="size-4 animate-spin" aria-hidden="true" />
@@ -356,7 +426,7 @@ export function SettingsView({
                     className="shrink-0"
                   >
                     {copiedCallback ? (
-                      <Check className="size-3.5 text-emerald-700" aria-hidden="true" />
+                      <Check className="size-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
                     ) : (
                       <Copy className="size-3.5 text-muted-foreground" aria-hidden="true" />
                     )}

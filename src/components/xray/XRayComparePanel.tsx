@@ -896,7 +896,7 @@ export function XRayComparePanel({ siteCaptureAvailable }: XRayComparePanelProps
 
           {diffSubTab === 'pixels' ? (
             regions.length === 0 ? (
-              <Card className="p-3 shadow-none bg-muted/25 text-xs text-emerald-700">
+              <Card className="p-3 shadow-none bg-muted/25 text-xs text-emerald-700 dark:text-emerald-400">
                 No pixel differences detected between the two views.
               </Card>
             ) : (
@@ -1023,9 +1023,9 @@ export function XRayComparePanel({ siteCaptureAvailable }: XRayComparePanelProps
                           {item.changes.slice(0, 5).map((ch) => (
                             <div key={ch.property} className="truncate">
                               <span className="text-muted-foreground">{ch.property}: </span>
-                              <span className="text-rose-700 line-through">{ch.baseline}</span>
+                              <span className="text-rose-700 dark:text-rose-400 line-through">{ch.baseline}</span>
                               <span className="text-muted-foreground"> → </span>
-                              <span className="text-emerald-700">{ch.target}</span>
+                              <span className="text-emerald-700 dark:text-emerald-400">{ch.target}</span>
                             </div>
                           ))}
                         </div>
@@ -1080,19 +1080,19 @@ export function XRayComparePanel({ siteCaptureAvailable }: XRayComparePanelProps
             </Card>
             <div className="grid grid-cols-2 gap-1.5">
               <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={() => void copyText(formatHtml(selectedNode.outerHTML), 'html')}>
-                {copiedKey === 'html' ? <Check className="size-3.5 text-emerald-700" /> : <Copy className="size-3.5" />}
+                {copiedKey === 'html' ? <Check className="size-3.5 text-emerald-700 dark:text-emerald-400" /> : <Copy className="size-3.5" />}
                 HTML
               </Button>
               <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={() => void copyText(buildElementCssBlock(selectedNode, true), 'css')}>
-                {copiedKey === 'css' ? <Check className="size-3.5 text-emerald-700" /> : <Copy className="size-3.5" />}
+                {copiedKey === 'css' ? <Check className="size-3.5 text-emerald-700 dark:text-emerald-400" /> : <Copy className="size-3.5" />}
                 CSS
               </Button>
               <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={() => void copyText(buildCombinedSnippet(selectedNode), 'both')}>
-                {copiedKey === 'both' ? <Check className="size-3.5 text-emerald-700" /> : <FileCode2 className="size-3.5" />}
+                {copiedKey === 'both' ? <Check className="size-3.5 text-emerald-700 dark:text-emerald-400" /> : <FileCode2 className="size-3.5" />}
                 HTML+CSS
               </Button>
               <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={exportElementJson}>
-                {copiedKey === 'json' ? <Check className="size-3.5 text-emerald-700" /> : <Download className="size-3.5" />}
+                {copiedKey === 'json' ? <Check className="size-3.5 text-emerald-700 dark:text-emerald-400" /> : <Download className="size-3.5" />}
                 JSON
               </Button>
             </div>
@@ -1114,7 +1114,7 @@ export function XRayComparePanel({ siteCaptureAvailable }: XRayComparePanelProps
                 <button type="button" onClick={() => setHtmlMode('inner')} className={cn('px-2 py-0.5 rounded-sm cursor-pointer', htmlMode === 'inner' ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground')}>inner</button>
               </div>
               <Button type="button" variant="outline" size="xs" onClick={() => void copyText(formatted, 'html-c')}>
-                {copiedKey === 'html-c' ? <Check className="size-3 text-emerald-700" /> : <Copy className="size-3" />}
+                {copiedKey === 'html-c' ? <Check className="size-3 text-emerald-700 dark:text-emerald-400" /> : <Copy className="size-3" />}
                 Copy
               </Button>
             </div>
@@ -1404,7 +1404,7 @@ export function XRayComparePanel({ siteCaptureAvailable }: XRayComparePanelProps
                   </TabsList>
                 </Tabs>
               ) : isLiveMode ? (
-                <div className="flex items-center gap-2 px-1 text-xs font-medium text-emerald-700">
+                <div className="flex items-center gap-2 px-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
                   <span className="inline-block size-2 rounded-full bg-emerald-500 animate-pulse" />
                   <span>Live Preview — wait for loaders, then click Stop &amp; Compare</span>
                 </div>

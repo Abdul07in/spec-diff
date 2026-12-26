@@ -220,7 +220,7 @@ export function XRayAiPanel({
                   >
                     {copiedIdx === idx ? (
                       <>
-                        <Check className="size-3 text-emerald-700" />
+                        <Check className="size-3 text-emerald-700 dark:text-emerald-400" />
                         Copied
                       </>
                     ) : (

@@ -631,12 +631,12 @@ export function XRayView({ siteCaptureAvailable }: XRayViewProps) {
                   {selectedNode.layout.position}
                 </Badge>
                 {selectedNode.layout.isFlex && (
-                  <Badge variant="secondary" className="font-mono text-[10px] px-1.5 py-0 h-5 bg-violet-50 text-violet-700 border-violet-200">
+                  <Badge variant="secondary" className="font-mono text-[10px] px-1.5 py-0 h-5 bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/60 dark:text-violet-300 dark:border-violet-800/70">
                     flex
                   </Badge>
                 )}
                 {selectedNode.layout.isGrid && (
-                  <Badge variant="secondary" className="font-mono text-[10px] px-1.5 py-0 h-5 bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200">
+                  <Badge variant="secondary" className="font-mono text-[10px] px-1.5 py-0 h-5 bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200 dark:bg-fuchsia-950/60 dark:text-fuchsia-300 dark:border-fuchsia-800/70">
                     grid
                   </Badge>
                 )}
@@ -670,7 +670,7 @@ export function XRayView({ siteCaptureAvailable }: XRayViewProps) {
                   className="size-7 shrink-0"
                 >
                   {copiedKey === 'selector' ? (
-                    <Check className="size-3.5 text-emerald-700" />
+                    <Check className="size-3.5 text-emerald-700 dark:text-emerald-400" />
                   ) : (
                     <Copy className="size-3.5" />
                   )}
@@ -689,7 +689,7 @@ export function XRayView({ siteCaptureAvailable }: XRayViewProps) {
                   className="h-8 text-xs"
                 >
                   {copiedKey === 'html' ? (
-                    <Check className="size-3.5 text-emerald-700" />
+                    <Check className="size-3.5 text-emerald-700 dark:text-emerald-400" />
                   ) : (
                     <Copy className="size-3.5 text-muted-foreground" />
                   )}
@@ -703,7 +703,7 @@ export function XRayView({ siteCaptureAvailable }: XRayViewProps) {
                   className="h-8 text-xs"
                 >
                   {copiedKey === 'css' ? (
-                    <Check className="size-3.5 text-emerald-700" />
+                    <Check className="size-3.5 text-emerald-700 dark:text-emerald-400" />
                   ) : (
                     <Copy className="size-3.5 text-muted-foreground" />
                   )}
@@ -717,7 +717,7 @@ export function XRayView({ siteCaptureAvailable }: XRayViewProps) {
                   className="h-8 text-xs"
                 >
                   {copiedKey === 'combined' ? (
-                    <Check className="size-3.5 text-emerald-700" />
+                    <Check className="size-3.5 text-emerald-700 dark:text-emerald-400" />
                   ) : (
                     <FileCode2 className="size-3.5 text-muted-foreground" />
                   )}
@@ -731,7 +731,7 @@ export function XRayView({ siteCaptureAvailable }: XRayViewProps) {
                   className="h-8 text-xs"
                 >
                   {copiedKey === 'json-export' ? (
-                    <Check className="size-3.5 text-emerald-700" />
+                    <Check className="size-3.5 text-emerald-700 dark:text-emerald-400" />
                   ) : (
                     <Download className="size-3.5 text-muted-foreground" />
                   )}
@@ -780,8 +780,8 @@ export function XRayView({ siteCaptureAvailable }: XRayViewProps) {
                       key={k}
                       className="grid grid-cols-[minmax(90px,36%)_1fr] gap-2 px-2.5 py-1.5 font-mono text-[11px]"
                     >
-                      <span className="text-amber-700 break-all">{k}</span>
-                      <span className="text-emerald-700 break-all">{v || '""'}</span>
+                      <span className="text-amber-700 dark:text-amber-400 break-all">{k}</span>
+                      <span className="text-emerald-700 dark:text-emerald-400 break-all">{v || '""'}</span>
                     </div>
                   ))}
                 </div>
@@ -832,7 +832,7 @@ export function XRayView({ siteCaptureAvailable }: XRayViewProps) {
               >
                 {copiedKey === 'html-tab' ? (
                   <>
-                    <Check className="size-3 text-emerald-700" />
+                    <Check className="size-3 text-emerald-700 dark:text-emerald-400" />
                     Copied
                   </>
                 ) : (
@@ -907,7 +907,7 @@ export function XRayView({ siteCaptureAvailable }: XRayViewProps) {
                 <div className="space-y-2">
                   <div className="rounded-md border border-border bg-muted/40 px-2.5 py-1.5 font-mono text-[11px]">
                     <span className="text-primary">content: </span>
-                    <span className="text-emerald-700">{selectedNode.pseudoBefore.content}</span>
+                    <span className="text-emerald-700 dark:text-emerald-400">{selectedNode.pseudoBefore.content}</span>
                   </div>
                   {renderCssTable(selectedNode.pseudoBefore.styles)}
                 </div>
@@ -922,7 +922,7 @@ export function XRayView({ siteCaptureAvailable }: XRayViewProps) {
                 <div className="space-y-2">
                   <div className="rounded-md border border-border bg-muted/40 px-2.5 py-1.5 font-mono text-[11px]">
                     <span className="text-primary">content: </span>
-                    <span className="text-emerald-700">{selectedNode.pseudoAfter.content}</span>
+                    <span className="text-emerald-700 dark:text-emerald-400">{selectedNode.pseudoAfter.content}</span>
                   </div>
                   {renderCssTable(selectedNode.pseudoAfter.styles)}
                 </div>
@@ -982,7 +982,7 @@ export function XRayView({ siteCaptureAvailable }: XRayViewProps) {
                         </span>
                       </div>
                       {rule.media && (
-                        <div className="px-2.5 py-1 bg-muted/30 font-mono text-[10px] text-violet-700 border-b border-border">
+                        <div className="px-2.5 py-1 bg-muted/30 font-mono text-[10px] text-violet-700 dark:text-violet-300 border-b border-border">
                           @media {rule.media}
                         </div>
                       )}
@@ -1055,7 +1055,7 @@ export function XRayView({ siteCaptureAvailable }: XRayViewProps) {
 
             {l.isFlex && (
               <div className="space-y-1.5">
-                <div className="text-xs font-medium text-violet-700">Flexbox Container</div>
+                <div className="text-xs font-medium text-violet-700 dark:text-violet-300">Flexbox Container</div>
                 {rows([
                   ['flex-direction', l.flexDirection],
                   ['flex-wrap', l.flexWrap],
@@ -1069,7 +1069,7 @@ export function XRayView({ siteCaptureAvailable }: XRayViewProps) {
 
             {l.isGrid && (
               <div className="space-y-1.5">
-                <div className="text-xs font-medium text-fuchsia-700">CSS Grid Container</div>
+                <div className="text-xs font-medium text-fuchsia-700 dark:text-fuchsia-300">CSS Grid Container</div>
                 {rows([
                   ['grid-template-columns', l.gridTemplateColumns],
                   ['grid-template-rows', l.gridTemplateRows],
@@ -1308,7 +1308,7 @@ export function XRayView({ siteCaptureAvailable }: XRayViewProps) {
                   aria-label="End live session"
                   className="h-8 px-2.5 shrink-0"
                 >
-                  <Square className="size-3 text-rose-600" />
+                  <Square className="size-3 text-rose-600 dark:text-rose-400" />
                   <span className="hidden sm:inline">Stop</span>
                 </Button>
               )}
@@ -1657,7 +1657,7 @@ export function XRayView({ siteCaptureAvailable }: XRayViewProps) {
                 {snapshot && snapshot.warnings.length > 0 && (
                   <div className="space-y-1 pt-1">
                     {snapshot.warnings.map((w, i) => (
-                      <p key={i} className="text-[11px] text-amber-700 font-mono">
+                      <p key={i} className="text-[11px] text-amber-700 dark:text-amber-400 font-mono">
                         Note: {w}
                       </p>
                     ))}

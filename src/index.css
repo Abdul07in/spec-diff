@@ -45,6 +45,7 @@
 }
 
 :root {
+  color-scheme: light;
   --radius: 0.5rem;
   --background: #f8f9fb;
   --foreground: #0f172a;
@@ -65,6 +66,29 @@
   --border: #e2e6ee;
   --input: #cbd2de;
   --ring: #1d4ed8;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #0b1120;
+  --foreground: #e5eaf3;
+  --card: #11192c;
+  --card-foreground: #e5eaf3;
+  --popover: #141e33;
+  --popover-foreground: #e5eaf3;
+  --primary: #3b82f6;
+  --primary-foreground: #ffffff;
+  --secondary: #1a2438;
+  --secondary-foreground: #e5eaf3;
+  --muted: #182235;
+  --muted-foreground: #94a3b8;
+  --accent: #172a4f;
+  --accent-foreground: #60a5fa;
+  --destructive: #fb7185;
+  --destructive-foreground: #0b1120;
+  --border: #233044;
+  --input: #334155;
+  --ring: #60a5fa;
 }
 
 @layer base {
@@ -101,6 +125,14 @@
   background-size: 20px 20px;
 }
 
+.dark .drafting-grid {
+  background-color: #0d1424;
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.07) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
 .checkerboard-bg {
   background-color: #f8f9fb;
   background-image:
@@ -112,12 +144,24 @@
   background-position: 0 0, 0 8px, 8px -8px, -8px 0;
 }
 
+.dark .checkerboard-bg {
+  background-color: #0f1729;
+  background-image:
+    linear-gradient(45deg, #182338 25%, transparent 25%),
+    linear-gradient(-45deg, #182338 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #182338 75%),
+    linear-gradient(-45deg, transparent 75%, #182338 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
 @media print {
   .no-print {
     display: none !important;
   }
   body {
     background: #ffffff !important;
+    color: #0f172a !important;
   }
 }
 

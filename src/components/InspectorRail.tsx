@@ -172,7 +172,7 @@ export function InspectorRail({
           </div>
         ) : filteredRegions.length === 0 ? (
           <div className="p-6 text-center space-y-1.5">
-            <ShieldCheck className="size-7 mx-auto text-emerald-600/80" aria-hidden="true" />
+            <ShieldCheck className="size-7 mx-auto text-emerald-600/80 dark:text-emerald-400/80" aria-hidden="true" />
             <p className="text-[13px] font-medium text-foreground">No matching differences</p>
             <p className="text-xs text-muted-foreground">
               {run.regions.length === 0
@@ -267,7 +267,7 @@ export function InspectorRail({
                   size="icon-xs"
                   onClick={() => onRemoveMask(m.id)}
                   aria-label={`Remove ${m.label}`}
-                  className="text-muted-foreground hover:text-rose-700 hover:bg-rose-50 shrink-0"
+                  className="text-muted-foreground hover:text-rose-700 hover:bg-rose-50 dark:hover:text-rose-300 dark:hover:bg-rose-950/50 shrink-0"
                 >
                   <Trash2 className="size-3.5" aria-hidden="true" />
                 </Button>
