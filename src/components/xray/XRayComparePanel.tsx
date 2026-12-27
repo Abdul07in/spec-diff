@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import {
   AlertCircle,
   ArrowDown,
@@ -86,6 +86,9 @@ interface XRayComparePanelProps {
   siteCaptureAvailable: boolean;
   focusMode?: boolean;
   onToggleFocusMode?: () => void;
+  inspectorOpen: boolean;
+  inspectorWidth: number;
+  onInspectorResizeStart: (event: MouseEvent<HTMLDivElement>) => void;
 }
 
 interface LiveSlot {
@@ -142,6 +145,9 @@ export function XRayComparePanel({
   siteCaptureAvailable,
   focusMode = false,
   onToggleFocusMode,
+  inspectorOpen,
+  inspectorWidth,
+  onInspectorResizeStart,
 }: XRayComparePanelProps) {
   const [sourceMode, setSourceMode] = useState<CompareSourceMode>('site-vs-site');
   const [viewportId, setViewportId] = useState('1280');
@@ -1751,8 +1757,19 @@ export function XRayComparePanel({
         </div>
 
         {/* Right Inspector Rail — strictly bounded & independently scrollable */}
-        {!focusMode && (
-        <aside className="flex flex-col border-t lg:border-t-0 lg:border-l border-border bg-card shrink-0 min-h-[340px] lg:min-h-0 lg:h-full max-h-[60vh] lg:max-h-none w-full lg:w-[440px] overflow-hidden">
+        {!focusMode && inspectorOpen && (
+        <>
+        <div
+          onMouseDown={onInspectorResizeStart}
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize inspector panel"
+          className="hidden lg:block w-1 shrink-0 cursor-col-resize bg-border hover:bg-primary/50 transition-colors"
+        />
+        <aside
+          className="flex flex-col border-t lg:border-t-0 lg:border-l border-border bg-card shrink-0 min-h-[340px] lg:min-h-0 lg:h-full max-h-[60vh] lg:max-h-none w-full lg:w-[var(--xray-panel-w)] overflow-hidden"
+          style={{ ['--xray-panel-w' as string]: `${inspectorWidth}px` }}
+        >
           <div className="flex items-center border-b border-border shrink-0">
             <div className="flex flex-1 min-w-0 items-center overflow-x-auto px-1.5 pt-1 gap-0.5">
               {INSPECTOR_TABS.map((t) => (
@@ -1798,6 +1815,7 @@ export function XRayComparePanel({
             </div>
           )}
         </aside>
+        </>
         )}
       </div>
     </div>

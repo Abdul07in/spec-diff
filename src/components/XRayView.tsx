@@ -1239,14 +1239,7 @@ export function XRayView({
           </TabsList>
         </Tabs>
 
-        {workspaceMode === 'compare' ? (
-          <div className="flex items-center gap-2 min-w-0 text-xs text-muted-foreground">
-            <Separator orientation="vertical" className="h-4 hidden sm:block" />
-            <span className="truncate">
-              Compare two live websites or a website against a Figma frame with X-Ray overlays and diff inspection.
-            </span>
-          </div>
-        ) : (
+        {workspaceMode !== 'compare' && (
           <>
             {liveSessionId && (
               <div className="flex items-center gap-0.5 shrink-0">
@@ -1367,23 +1360,23 @@ export function XRayView({
                 <span className="sm:hidden">Live DOM</span>
               </Button>
 
-              <Button
-                type="button"
-                variant="outline"
-                size="icon-sm"
-                onClick={() => setPanelOpen((v) => !v)}
-                aria-label={panelOpen ? 'Collapse inspector panel' : 'Expand inspector panel'}
-                className="size-8"
-              >
-                {panelOpen ? (
-                  <PanelRightClose className="size-4" />
-                ) : (
-                  <PanelRightOpen className="size-4" />
-                )}
-              </Button>
             </div>
           </>
         )}
+        <Button
+          type="button"
+          variant="outline"
+          size="icon-sm"
+          onClick={() => setPanelOpen((v) => !v)}
+          aria-label={panelOpen ? 'Collapse inspector panel' : 'Expand inspector panel'}
+          className="size-8 ml-auto"
+        >
+          {panelOpen ? (
+            <PanelRightClose className="size-4" />
+          ) : (
+            <PanelRightOpen className="size-4" />
+          )}
+        </Button>
       </div>
 
       {workspaceMode === 'compare' ? (
@@ -1391,6 +1384,9 @@ export function XRayView({
           siteCaptureAvailable={siteCaptureAvailable}
           focusMode={focusMode}
           onToggleFocusMode={onToggleFocusMode}
+          inspectorOpen={panelOpen}
+          inspectorWidth={panelWidth}
+          onInspectorResizeStart={handleStartResize}
         />
       ) : (
       /* Main split workspace: live browser canvas + resizable inspector rail */
@@ -1544,15 +1540,6 @@ export function XRayView({
                   >
                     <Globe className="size-3.5" />
                     Open example.com Live
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={inspectCurrentApp}
-                    size="sm"
-                  >
-                    <Layers className="size-3.5 text-primary" />
-                    Inspect This App
                   </Button>
                 </div>
               </div>

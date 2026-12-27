@@ -70,7 +70,7 @@ export function LocalDevSection() {
       <div className="relative z-10 mx-auto max-w-[1200px] px-5 sm:px-8">
         <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
           <div className="lg:col-span-6 space-y-5" data-reveal="hidden">
-            <p className="text-xs font-medium tracking-wide text-blue-300">
+            <p className="text-xs font-medium tracking-wide text-indigo-300">
               Installable PWA · Localhost Ready
             </p>
             <h2 className="font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
@@ -133,7 +133,7 @@ export function LocalDevSection() {
               </div>
 
               <div className="mt-4 flex items-center gap-2 rounded-lg border border-white/10 bg-black/35 px-3.5 py-3">
-                <code className="flex-1 min-w-0 overflow-x-auto whitespace-nowrap font-mono text-xs text-blue-200 sm:text-[13px]">
+                <code className="flex-1 min-w-0 overflow-x-auto whitespace-nowrap font-mono text-xs text-indigo-200 sm:text-[13px]">
                   {COMMANDS[osKey].cmd}
                 </code>
                 <button

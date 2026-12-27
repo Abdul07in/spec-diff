@@ -599,15 +599,16 @@ export function NewComparisonModal({
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent>
+      <DialogContent className="max-h-[94dvh] max-w-[880px]">
         <DialogHeader>
-          <DialogTitle>New Visual Comparison</DialogTitle>
+          <DialogTitle className="text-lg sm:text-xl">New Visual Comparison</DialogTitle>
           <DialogDescription>
             Compare live URL vs live URL, Figma vs live URL, screenshot vs live URL, or any uploaded image pair.
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="p-4 sm:p-6 overflow-y-auto space-y-5">
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div className="min-h-0 flex-1 overflow-y-auto px-5 py-6 sm:px-8 sm:py-7 space-y-6 [&_input]:h-11">
           {/* Source mode selector */}
           <Tabs
             value={tab}
@@ -616,7 +617,7 @@ export function NewComparisonModal({
               setError('');
             }}
           >
-            <TabsList className="grid w-full grid-cols-5 h-10 p-1" aria-label="Comparison source">
+            <TabsList className="grid w-full grid-cols-5 h-12 p-1.5" aria-label="Comparison source">
               {(
                 [
                   { id: 'hosted-vs-hosted', label: 'URL vs URL', shortLabel: 'URLs', icon: GitCompareArrows },
@@ -631,7 +632,7 @@ export function NewComparisonModal({
                   <TabsTrigger
                     key={item.id}
                     value={item.id}
-                    className="min-w-0 px-1 sm:px-1.5 py-1.5 text-[10px] sm:text-[11px] gap-1"
+                    className="min-w-0 px-1.5 sm:px-2 py-2 text-[10px] sm:text-xs gap-1.5"
                   >
                     <Icon className="size-3.5 shrink-0" aria-hidden="true" />
                     <span className="md:hidden truncate">{item.shortLabel}</span>
@@ -675,7 +676,7 @@ export function NewComparisonModal({
                   value={viewportId}
                   onValueChange={(v) => setViewportId(v as ViewportPresetId)}
                 >
-                  <TabsList className="grid w-full grid-cols-4 h-9 p-0.5" aria-label="Capture viewport">
+                  <TabsList className="grid w-full grid-cols-4 h-11 p-1" aria-label="Capture viewport">
                     {VIEWPORT_PRESETS.map((vp) => {
                       const Icon = vp.icon;
                       return (
@@ -683,7 +684,7 @@ export function NewComparisonModal({
                           key={vp.id}
                           value={vp.id}
                           aria-label={`${vp.label} (${vp.width}px)`}
-                          className="text-[11px] px-1 gap-1"
+                          className="text-xs px-1.5 gap-1.5"
                         >
                           <Icon className="size-3.5 shrink-0" aria-hidden="true" />
                           <span className="hidden sm:inline">{vp.label}</span>
@@ -701,7 +702,7 @@ export function NewComparisonModal({
                   value={captureMode}
                   onValueChange={(v) => setCaptureMode(v as CaptureMode)}
                 >
-                  <TabsList className="grid w-full grid-cols-2 h-9 p-0.5" aria-label="Capture mode">
+                  <TabsList className="grid w-full grid-cols-2 h-11 p-1" aria-label="Capture mode">
                     <TabsTrigger value="viewport" className="text-xs px-2">
                       <span className="sm:hidden">Viewport</span>
                       <span className="hidden sm:inline">Viewport (Above the Fold)</span>
@@ -1021,8 +1022,8 @@ export function NewComparisonModal({
           )}
 
           {/* Upload slots */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <label className="block cursor-pointer space-y-1.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            <label className="block cursor-pointer space-y-2">
               <span className="block text-xs font-medium text-foreground">
                 {tab === 'hosted-vs-hosted'
                   ? `${baselineEnvLabel || 'Baseline'} Screenshot (Optional)`
@@ -1036,7 +1037,7 @@ export function NewComparisonModal({
                 className="sr-only"
                 onChange={(e) => handleFilePick(e.target.files?.[0], 'baseline')}
               />
-              <div className="h-32 rounded-lg border border-dashed border-input bg-muted/35 hover:bg-muted/70 transition-colors flex flex-col items-center justify-center p-3 text-center overflow-hidden">
+              <div className="h-40 rounded-xl border border-dashed border-input bg-muted/35 hover:bg-muted/70 transition-colors flex flex-col items-center justify-center p-4 text-center overflow-hidden">
                 {baselineSrc ? (
                   <div className="w-full h-full flex flex-col items-center justify-center gap-1">
                     <img
@@ -1062,7 +1063,7 @@ export function NewComparisonModal({
               </div>
             </label>
 
-            <label className="block cursor-pointer space-y-1.5">
+            <label className="block cursor-pointer space-y-2">
               <span className="block text-xs font-medium text-foreground">
                 {isSingleUrlTab
                   ? 'Live Site Capture (Optional)'
@@ -1076,7 +1077,7 @@ export function NewComparisonModal({
                 className="sr-only"
                 onChange={(e) => handleFilePick(e.target.files?.[0], 'actual')}
               />
-              <div className="h-32 rounded-lg border border-dashed border-input bg-muted/35 hover:bg-muted/70 transition-colors flex flex-col items-center justify-center p-3 text-center overflow-hidden">
+              <div className="h-40 rounded-xl border border-dashed border-input bg-muted/35 hover:bg-muted/70 transition-colors flex flex-col items-center justify-center p-4 text-center overflow-hidden">
                 {actualSrc ? (
                   <div className="w-full h-full flex flex-col items-center justify-center gap-1">
                     <img
@@ -1133,7 +1134,9 @@ export function NewComparisonModal({
             </div>
           )}
 
-          <DialogFooter>
+          </div>
+
+          <DialogFooter className="shrink-0 bg-card px-5 pb-5 pt-4 sm:px-8 sm:pb-7">
             <Button type="button" variant="outline" onClick={onClose} className="w-full sm:w-auto">
               Cancel
             </Button>

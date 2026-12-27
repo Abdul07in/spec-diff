@@ -12,7 +12,7 @@ export default function manifest(): MetadataRoute.Manifest {
     display: 'standalone',
     display_override: ['window-controls-overlay', 'standalone'],
     background_color: '#0b1120',
-    theme_color: '#1d4ed8',
+    theme_color: '#4f46e5',
     categories: ['developer', 'productivity', 'utilities'],
     icons: [
       {

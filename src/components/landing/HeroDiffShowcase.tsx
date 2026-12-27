@@ -15,7 +15,7 @@ function SampleStorefront({ variant }: { variant: 'baseline' | 'updated' }) {
       <div className="mx-auto h-full max-w-[980px] px-[6%] py-[3%] sm:px-[7%]">
         <div className="flex items-center justify-between border-b border-slate-200 pb-[2%]">
           <div className="flex items-center gap-2">
-            <span className={cn('flex size-6 items-center justify-center rounded-md text-[10px] font-bold text-white', updated ? 'bg-orange-600' : 'bg-slate-900')}>C</span>
+            <span className={cn('flex size-6 items-center justify-center rounded-md text-[10px] font-bold text-white', updated ? 'bg-indigo-600' : 'bg-slate-900')}>C</span>
             <span className="font-display text-xs font-semibold tracking-tight sm:text-sm">Canvas &amp; Co.</span>
           </div>
           <div className="hidden items-center gap-5 text-[9px] text-slate-500 sm:flex">
@@ -33,7 +33,7 @@ function SampleStorefront({ variant }: { variant: 'baseline' | 'updated' }) {
             <p className="mt-[4%] max-w-[34ch] text-[9px] leading-relaxed text-slate-600 sm:text-xs">
               Thoughtful pieces, natural textures, and the small details that make a room yours.
             </p>
-            <button type="button" tabIndex={-1} className={cn('mt-[5%] rounded-md px-3 py-2 text-[8px] font-medium text-white sm:text-[10px]', updated ? 'bg-orange-600 px-4' : 'bg-slate-900')}>
+            <button type="button" tabIndex={-1} className={cn('mt-[5%] rounded-md px-3 py-2 text-[8px] font-medium text-white sm:text-[10px]', updated ? 'bg-indigo-600 px-4' : 'bg-slate-900')}>
               Explore the collection <span aria-hidden="true">↗</span>
             </button>
           </div>

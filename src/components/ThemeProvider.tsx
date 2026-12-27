@@ -39,7 +39,7 @@ function applyThemeToDom(resolved: ResolvedTheme) {
   }
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) {
-    meta.setAttribute('content', resolved === 'dark' ? '#0b1120' : '#1d4ed8');
+    meta.setAttribute('content', resolved === 'dark' ? '#0b1020' : '#4f46e5');
   }
 }
 
