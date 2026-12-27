@@ -4,6 +4,8 @@ import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Download,
+  FileBarChart2,
+  FileCode2,
   Frame,
   GitCompareArrows,
   Globe,
@@ -17,6 +19,8 @@ import {
   Plus,
   RefreshCw,
   ScanEye,
+  ScanSearch,
+  Search,
   Sun,
 } from 'lucide-react';
 import { Button } from '@/src/components/ui/button';
@@ -107,6 +111,11 @@ const Toaster = dynamic(
 
 const CaptureJobsTray = dynamic(
   () => import('./components/CaptureJobsTray').then((m) => m.CaptureJobsTray),
+  { ssr: false },
+);
+
+const SearchCommandModal = dynamic(
+  () => import('./components/SearchCommandModal').then((m) => m.SearchCommandModal),
   { ssr: false },
 );
 
@@ -217,6 +226,7 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
   const { resolvedTheme, toggleTheme } = useTheme();
   const [activeTab, setActiveTab] = useState<ActiveTab>(initialTab);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [hasInteracted, setHasInteracted] = useState(false);
 
@@ -1380,11 +1390,16 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
     });
   };
 
-  // Global keyboard shortcuts for fast QA inspection inside Compare view
+  // Global keyboard shortcuts: Cmd/Ctrl+K (or '/') opens Search; 1-4/B/M/R control Compare view
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (activeTab !== 'compare' || !activeRun) return;
-      if (modalOpen || editModalOpen || e.metaKey || e.ctrlKey || e.altKey) return;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setHasInteracted(true);
+        setSearchOpen((open) => !open);
+        return;
+      }
+      if (modalOpen || editModalOpen || searchOpen || e.metaKey || e.ctrlKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -1395,6 +1410,13 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
       ) {
         return;
       }
+      if (e.key === '/') {
+        e.preventDefault();
+        setHasInteracted(true);
+        setSearchOpen(true);
+        return;
+      }
+      if (activeTab !== 'compare' || !activeRun) return;
       if (e.key === '1') setMode('side-by-side');
       else if (e.key === '2') setMode('slider');
       else if (e.key === '3') setMode('overlay');
@@ -1436,6 +1458,10 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
         activeJobsByRunId={activeJobsByRunId}
         onSelectRun={handleSelectRun}
         onOpenNewModal={() => openModalWithMode('hosted-vs-hosted')}
+        onOpenSearch={() => {
+          setHasInteracted(true);
+          setSearchOpen(true);
+        }}
         mobileOpen={mobileNavOpen}
         onCloseMobile={() => setMobileNavOpen(false)}
         collapsed={sidebarCollapsed}
@@ -1492,16 +1518,12 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
                   : activeTab === 'xray'
                     ? 'Browser X-Ray'
                     : activeTab === 'history'
-                      ? 'Regression History'
-                      : activeTab === 'report'
-                        ? 'Inspection Report'
-                        : activeTab === 'scripts'
-                          ? 'Test Scripts'
-                          : activeTab === 'settings'
-                            ? 'Settings'
-                            : activeRun
-                              ? activeRun.title
-                              : 'SpecDiff'}
+                      ? 'Runs & Reports'
+                      : activeTab === 'settings'
+                        ? 'Settings'
+                        : activeRun
+                          ? activeRun.title
+                          : 'SpecDiff'}
               </span>
             </div>
           </div>
@@ -1580,6 +1602,21 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
                 </Button>
               </>
             )}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => {
+                setHasInteracted(true);
+                setSearchOpen(true);
+              }}
+              aria-label="Search tests and reports"
+              title="Search tests and reports (Ctrl+K)"
+              data-testid="header-search-button"
+              className="lg:hidden text-muted-foreground hover:text-foreground shrink-0"
+            >
+              <Search className="size-4" aria-hidden="true" />
+            </Button>
             <PWAInstallButton variant="header" localTargetsEnabled={localTargetsEnabled} />
             <Button
               type="button"
@@ -1610,6 +1647,57 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
             </Button>
           </div>
         </header>
+
+        {/* Contextual sub-navigation uniting Visual Diff, Report, and Test Script for the active run */}
+        {activeRun && (activeTab === 'compare' || activeTab === 'report' || activeTab === 'scripts') && (
+          <div
+            role="tablist"
+            aria-label="Active comparison views"
+            data-testid="run-context-tabs"
+            className="flex items-center gap-1 border-b border-border bg-card/70 px-3 sm:px-6 h-10 shrink-0 no-print overflow-x-auto"
+          >
+            {(
+              [
+                { id: 'compare', label: 'Visual Diff', icon: ScanSearch },
+                { id: 'report', label: 'Report', icon: FileBarChart2 },
+                { id: 'scripts', label: 'Test Script', icon: FileCode2 },
+              ] as const
+            ).map((sub) => {
+              const Icon = sub.icon;
+              const selected = activeTab === sub.id;
+              return (
+                <button
+                  key={sub.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => handleSelectTab(sub.id)}
+                  className={`relative inline-flex h-10 items-center gap-1.5 px-3 text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                    selected
+                      ? 'text-foreground'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+                  <span>{sub.label}</span>
+                  {selected && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-x-1.5 bottom-0 h-0.5 rounded-full bg-primary"
+                    />
+                  )}
+                </button>
+              );
+            })}
+            <div className="ml-auto hidden sm:flex items-center gap-2 text-[11px] text-muted-foreground tabular-nums whitespace-nowrap shrink-0">
+              <span>{activeRun.width}×{activeRun.height}</span>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono">
+                {activeRun.isLiveFrame ? 'Live frame' : `${activeRun.mismatchPercent.toFixed(2)}% diff`}
+              </span>
+            </div>
+          </div>
+        )}
 
         {activeTab === 'settings' ? (
           <main className="flex-1 overflow-y-auto">
@@ -1642,6 +1730,14 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
               onOpenRun={(id) => {
                 handleSelectRun(id);
                 setActiveTab('compare');
+              }}
+              onOpenRunReport={(id) => {
+                handleSelectRun(id);
+                setActiveTab('report');
+              }}
+              onOpenRunScript={(id) => {
+                handleSelectRun(id);
+                setActiveTab('scripts');
               }}
               onDeleteRun={handleDeleteRun}
               onRecaptureAll={handleRecaptureAll}
@@ -1779,6 +1875,21 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
           }}
           onDismissJob={handleDismissCaptureJob}
           onClearFinished={handleClearFinishedJobs}
+        />
+      )}
+      {searchOpen && (
+        <SearchCommandModal
+          open={searchOpen}
+          onClose={() => setSearchOpen(false)}
+          runs={runs}
+          onOpenRun={(runId, destination) => {
+            handleSelectRun(runId);
+            setActiveTab(destination);
+          }}
+          onSelectTab={handleSelectTab}
+          onOpenNewComparison={() => openModalWithMode('hosted-vs-hosted')}
+          onToggleTheme={toggleTheme}
+          resolvedTheme={resolvedTheme}
         />
       )}
       {hasInteracted && <Toaster />}

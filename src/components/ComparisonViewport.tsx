@@ -582,12 +582,18 @@ export function ComparisonViewport({
                   className="relative w-full border border-border bg-white overflow-hidden"
                   style={{ maxWidth: `${run.width}px` }}
                 >
-                  <img
-                    src={run.baselineSrc}
-                    alt="Baseline design snapshot"
-                    className="block w-full h-auto select-none"
-                    draggable={false}
-                  />
+                  {run.baselineSrc ? (
+                    <img
+                      src={run.baselineSrc}
+                      alt="Baseline design snapshot"
+                      className="block w-full h-auto select-none"
+                      draggable={false}
+                    />
+                  ) : (
+                    <div className="flex h-48 items-center justify-center px-4 text-center text-xs text-muted-foreground bg-muted/30">
+                      Snapshot not stored locally. Use Re-capture to reload.
+                    </div>
+                  )}
                 </div>
               </div>
             </figure>
@@ -625,12 +631,18 @@ export function ComparisonViewport({
                   )}
                   style={{ maxWidth: `${run.width}px` }}
                 >
-                  <img
-                    src={run.actualSrc}
-                    alt="Actual rendered snapshot"
-                    className="block w-full h-auto select-none"
-                    draggable={false}
-                  />
+                  {run.actualSrc ? (
+                    <img
+                      src={run.actualSrc}
+                      alt="Actual rendered snapshot"
+                      className="block w-full h-auto select-none"
+                      draggable={false}
+                    />
+                  ) : (
+                    <div className="flex h-48 items-center justify-center px-4 text-center text-xs text-muted-foreground bg-muted/30">
+                      Snapshot not stored locally. Use Re-capture to reload.
+                    </div>
+                  )}
                   {renderRegionOverlays()}
                 </div>
               </div>

@@ -5,6 +5,8 @@ import {
   ArrowUpRight,
   BarChart3,
   CheckCircle2,
+  FileBarChart2,
+  FileCode2,
   Frame,
   GitCompareArrows,
   Globe,
@@ -37,6 +39,8 @@ interface HistoryViewProps {
   activeRunId: string;
   activeJobsByRunId?: Record<string, CaptureJob>;
   onOpenRun: (runId: string) => void;
+  onOpenRunReport?: (runId: string) => void;
+  onOpenRunScript?: (runId: string) => void;
   onDeleteRun: (runId: string) => void;
   onRecaptureAll: () => void;
   onOpenNewModal: () => void;
@@ -70,6 +74,8 @@ export function HistoryView({
   activeRunId,
   activeJobsByRunId = {},
   onOpenRun,
+  onOpenRunReport,
+  onOpenRunScript,
   onDeleteRun,
   onRecaptureAll,
   onOpenNewModal,
@@ -115,10 +121,10 @@ export function HistoryView({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-[22px] font-bold tracking-tight text-foreground">
-            Regression History
+            Runs & Reports
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Track pixel mismatch trends across Figma designs and hosted builds stored in this workspace.
+            Browse saved tests, mismatch trends, HTML reports, and generated CI scripts in one place.
           </p>
         </div>
         {hasUrlRuns && siteCaptureAvailable ? (
@@ -320,6 +326,32 @@ export function HistoryView({
                           Inspect
                           <ArrowUpRight className="size-3.5" aria-hidden="true" />
                         </Button>
+                        {onOpenRunReport && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            onClick={() => onOpenRunReport(run.id)}
+                            title={`Open report for ${run.title}`}
+                            aria-label={`Open report for ${run.title}`}
+                            className="text-muted-foreground hover:text-foreground hover:bg-muted"
+                          >
+                            <FileBarChart2 className="size-3.5" aria-hidden="true" />
+                          </Button>
+                        )}
+                        {onOpenRunScript && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            onClick={() => onOpenRunScript(run.id)}
+                            title={`Open test script for ${run.title}`}
+                            aria-label={`Open test script for ${run.title}`}
+                            className="text-muted-foreground hover:text-foreground hover:bg-muted"
+                          >
+                            <FileCode2 className="size-3.5" aria-hidden="true" />
+                          </Button>
+                        )}
                         <Button
                           type="button"
                           variant="ghost"

@@ -3,23 +3,22 @@ import {
   AlertTriangle,
   CheckCircle2,
   Crosshair,
-  FileBarChart2,
-  FileCode2,
   History,
   Loader2,
   Plus,
   Radio,
   ScanEye,
   ScanSearch,
+  Search,
   Settings,
   Workflow,
   X,
   XCircle,
 } from 'lucide-react';
-import { Badge } from '@/src/components/ui/badge';
 import { Button } from '@/src/components/ui/button';
 import { Separator } from '@/src/components/ui/separator';
 import { cn } from '@/src/lib/utils';
+import { STUDIO_NAV_GROUPS, resolveSidebarActiveTab } from '../utils/studioSearch';
 import type { CaptureJob, RegressionRun, RegressionStatus } from '../types/diff';
 
 const MobileNavDrawer = dynamic(
@@ -37,6 +36,7 @@ interface SidebarProps {
   activeJobsByRunId?: Record<string, CaptureJob>;
   onSelectRun: (runId: string) => void;
   onOpenNewModal: () => void;
+  onOpenSearch: () => void;
   mobileOpen: boolean;
   onCloseMobile: () => void;
   collapsed?: boolean;
@@ -54,15 +54,15 @@ function statusMeta(status: RegressionStatus, isLive?: boolean): {
   return { label: 'Failed', cls: 'text-rose-700 dark:text-rose-400', icon: XCircle };
 }
 
-const NAV_ITEMS: { id: ActiveTab; label: string; icon: typeof ScanSearch }[] = [
-  { id: 'compare', label: 'Compare', icon: ScanSearch },
-  { id: 'flows', label: 'Automated Flows', icon: Workflow },
-  { id: 'xray', label: 'Browser X-Ray', icon: Crosshair },
-  { id: 'history', label: 'Regression History', icon: History },
-  { id: 'report', label: 'Reports', icon: FileBarChart2 },
-  { id: 'scripts', label: 'Test Scripts', icon: FileCode2 },
-  { id: 'settings', label: 'Settings', icon: Settings },
-];
+const NAV_ICONS: Partial<Record<ActiveTab, typeof ScanSearch>> = {
+  compare: ScanSearch,
+  xray: Crosshair,
+  flows: Workflow,
+  history: History,
+  settings: Settings,
+};
+
+const MAX_RECENT_RUNS = 6;
 
 export function Sidebar({
   activeTab,
@@ -72,11 +72,14 @@ export function Sidebar({
   activeJobsByRunId = {},
   onSelectRun,
   onOpenNewModal,
+  onOpenSearch,
   mobileOpen,
   onCloseMobile,
   collapsed = false,
   onToggleCollapse,
 }: SidebarProps) {
+  const sidebarActiveTab = resolveSidebarActiveTab(activeTab);
+
   const renderSidebarBody = (isCollapsed: boolean) => (
     <div className="flex h-full flex-col bg-card border-r border-border">
       {/* Brand header */}
@@ -124,50 +127,101 @@ export function Sidebar({
         </Button>
       </div>
 
-      {/* Primary navigation */}
-      <nav aria-label="Primary" className={cn('pt-3 pb-3 space-y-1 shrink-0', isCollapsed ? 'px-2' : 'px-3')}>
-        {NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          const active = activeTab === item.id;
-          return (
-            <Button
-              key={item.id}
-              type="button"
-              variant="ghost"
-              title={isCollapsed ? item.label : undefined}
-              aria-label={isCollapsed ? item.label : undefined}
-              onClick={() => {
-                onSelectTab(item.id);
-                onCloseMobile();
-              }}
-              aria-current={active ? 'page' : undefined}
-              className={cn(
-                'relative w-full h-9 text-[13px] font-medium',
-                isCollapsed ? 'justify-center px-0' : 'justify-start gap-2.5 px-3',
-                active
-                  ? 'bg-accent text-accent-foreground hover:bg-accent hover:text-accent-foreground'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-muted',
-              )}
-            >
-              <Icon className="size-4 shrink-0" aria-hidden="true" />
-              {!isCollapsed && <span className="truncate">{item.label}</span>}
-              {item.id === 'history' && !isCollapsed && (
-                <Badge
-                  variant="secondary"
-                  className="ml-auto font-mono text-[10px] tabular-nums px-1.5 py-0 h-5"
-                >
-                  {runs.length}
-                </Badge>
-              )}
-              {item.id === 'history' && isCollapsed && runs.length > 0 && (
-                <span
-                  aria-hidden="true"
-                  className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary"
-                />
-              )}
-            </Button>
-          );
-        })}
+      {/* Quick search trigger */}
+      <div className={cn('pt-3 pb-1 shrink-0', isCollapsed ? 'px-2' : 'px-3')}>
+        {isCollapsed ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            onClick={() => {
+              onOpenSearch();
+              onCloseMobile();
+            }}
+            title="Search tests and reports (Ctrl+K)"
+            aria-label="Search tests and reports"
+            data-testid="sidebar-search-button"
+            className="w-full h-9 text-muted-foreground hover:text-foreground hover:bg-muted"
+          >
+            <Search className="size-4" aria-hidden="true" />
+          </Button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              onOpenSearch();
+              onCloseMobile();
+            }}
+            data-testid="sidebar-search-button"
+            className="flex w-full h-9 items-center gap-2 rounded-md border border-border bg-background/70 px-2.5 text-[13px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+          >
+            <Search className="size-3.5 shrink-0" aria-hidden="true" />
+            <span className="flex-1 truncate text-left">Search tests...</span>
+            <kbd className="font-mono text-[10px] text-muted-foreground shrink-0">⌘K</kbd>
+          </button>
+        )}
+      </div>
+
+      {/* Grouped primary navigation */}
+      <nav
+        aria-label="Primary"
+        className={cn(
+          'pt-2 pb-3 shrink-0',
+          isCollapsed ? 'px-2 space-y-2' : 'px-3 space-y-4',
+        )}
+      >
+        {STUDIO_NAV_GROUPS.map((group, groupIndex) => (
+          <div key={group.id} className="space-y-1">
+            {!isCollapsed ? (
+              <div className="px-3 pb-0.5 text-[11px] font-medium text-muted-foreground">
+                {group.label}
+              </div>
+            ) : (
+              groupIndex > 0 && <Separator className="mx-1 my-1.5 w-auto" />
+            )}
+            <div className="space-y-0.5">
+              {group.items.map((item) => {
+                const Icon = NAV_ICONS[item.id] ?? ScanSearch;
+                const active = sidebarActiveTab === item.id;
+                return (
+                  <Button
+                    key={item.id}
+                    type="button"
+                    variant="ghost"
+                    title={isCollapsed ? item.label : undefined}
+                    aria-label={isCollapsed ? item.label : undefined}
+                    onClick={() => {
+                      onSelectTab(item.id);
+                      onCloseMobile();
+                    }}
+                    aria-current={active ? 'page' : undefined}
+                    className={cn(
+                      'relative w-full h-9 text-[13px] font-medium whitespace-nowrap',
+                      isCollapsed ? 'justify-center px-0' : 'justify-start gap-2.5 px-3',
+                      active
+                        ? 'bg-accent text-accent-foreground hover:bg-accent hover:text-accent-foreground'
+                        : 'text-muted-foreground hover:text-foreground hover:bg-muted',
+                    )}
+                  >
+                    <Icon className="size-4 shrink-0" aria-hidden="true" />
+                    {!isCollapsed && <span className="truncate">{item.label}</span>}
+                    {item.id === 'history' && !isCollapsed && runs.length > 0 && (
+                      <span className="ml-auto font-mono text-[11px] tabular-nums text-muted-foreground">
+                        {runs.length}
+                      </span>
+                    )}
+                    {item.id === 'history' && isCollapsed && runs.length > 0 && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-primary"
+                      />
+                    )}
+                  </Button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </nav>
 
       <Separator className={cn('w-auto', isCollapsed ? 'mx-2' : 'mx-3')} />
@@ -191,9 +245,9 @@ export function Sidebar({
         </div>
       ) : (
         <>
-          {/* Recent runs header */}
+          {/* Compact recent runs quick switcher */}
           <div className="flex items-center justify-between px-4 pt-3.5 pb-2 shrink-0">
-            <span className="text-xs font-medium text-muted-foreground">Recent Runs</span>
+            <span className="text-[11px] font-medium text-muted-foreground">Recent</span>
             <Button
               type="button"
               variant="ghost"
@@ -213,71 +267,77 @@ export function Sidebar({
           <div className="flex-1 min-h-0 overflow-y-auto px-3 pb-4">
             <div className="space-y-1 pr-1">
               {runs.length === 0 ? (
-                <p className="px-2 py-4 text-xs text-muted-foreground">
-                  No regression runs yet. Start a comparison to populate history.
+                <p className="px-2 py-3 text-xs text-muted-foreground">
+                  No runs yet. Start a comparison to populate quick access.
                 </p>
               ) : (
-                runs.slice(0, 14).map((run) => {
-                  const active = run.id === activeRunId;
-                  const job = activeJobsByRunId[run.id];
-                  const isCapturing =
-                    job &&
-                    (job.status === 'queued' ||
-                      job.status === 'capturing' ||
-                      job.status === 'diffing');
-                  const st = statusMeta(run.status, run.isLiveFrame);
-                  const StatusIcon = isCapturing ? Loader2 : st.icon;
-                  return (
-                    <Button
-                      key={run.id}
+                <>
+                  {runs.slice(0, MAX_RECENT_RUNS).map((run) => {
+                    const active = run.id === activeRunId;
+                    const job = activeJobsByRunId[run.id];
+                    const isCapturing =
+                      job &&
+                      (job.status === 'queued' ||
+                        job.status === 'capturing' ||
+                        job.status === 'diffing');
+                    const st = statusMeta(run.status, run.isLiveFrame);
+                    const StatusIcon = isCapturing ? Loader2 : st.icon;
+                    return (
+                      <Button
+                        key={run.id}
+                        type="button"
+                        variant="ghost"
+                        onClick={() => {
+                          onSelectRun(run.id);
+                          onSelectTab('compare');
+                          onCloseMobile();
+                        }}
+                        className={cn(
+                          'w-full h-auto flex-col items-start gap-0.5 px-2.5 py-2 text-left whitespace-normal',
+                          active
+                            ? 'bg-muted text-foreground hover:bg-muted'
+                            : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
+                        )}
+                      >
+                        <div className="w-full text-[13px] font-medium leading-snug truncate text-foreground">
+                          {run.title}
+                        </div>
+                        <div className="flex w-full items-center gap-1.5 text-[11px] text-muted-foreground tabular-nums whitespace-nowrap overflow-hidden">
+                          <StatusIcon
+                            className={cn(
+                              'size-3 shrink-0',
+                              isCapturing ? 'animate-spin text-primary' : st.cls,
+                            )}
+                            aria-hidden="true"
+                          />
+                          <span className={cn('font-medium', isCapturing ? 'text-primary' : st.cls)}>
+                            {isCapturing ? `${Math.round(job.progress)}%` : st.label}
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span className="font-mono truncate">
+                            {isCapturing
+                              ? 'Capturing'
+                              : run.isLiveFrame
+                                ? 'Live frame'
+                                : `${run.mismatchPercent.toFixed(2)}%`}
+                          </span>
+                        </div>
+                      </Button>
+                    );
+                  })}
+                  {runs.length > MAX_RECENT_RUNS && (
+                    <button
                       type="button"
-                      variant="ghost"
                       onClick={() => {
-                        onSelectRun(run.id);
-                        onSelectTab('compare');
+                        onSelectTab('history');
                         onCloseMobile();
                       }}
-                      className={cn(
-                        'w-full h-auto flex-col items-start gap-1 px-2.5 py-2.5 text-left whitespace-normal',
-                        active
-                          ? 'bg-muted text-foreground hover:bg-muted'
-                          : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
-                      )}
+                      className="w-full px-2.5 pt-2 pb-1 text-left text-xs font-medium text-primary hover:underline cursor-pointer"
                     >
-                      <div className="w-full text-[13px] font-medium leading-snug truncate text-foreground">
-                        {run.title}
-                      </div>
-                      <div className="flex w-full items-center gap-1.5 text-[11px] text-muted-foreground tabular-nums whitespace-nowrap overflow-hidden">
-                        <StatusIcon
-                          className={cn(
-                            'size-3 shrink-0',
-                            isCapturing ? 'animate-spin text-primary' : st.cls,
-                          )}
-                          aria-hidden="true"
-                        />
-                        <span className={cn('font-medium', isCapturing ? 'text-primary' : st.cls)}>
-                          {isCapturing ? `${Math.round(job.progress)}%` : st.label}
-                        </span>
-                        <span aria-hidden="true">·</span>
-                        <span className="font-mono truncate">
-                          {isCapturing
-                            ? 'Capturing'
-                            : run.isLiveFrame
-                              ? 'Live frame'
-                              : `${run.mismatchPercent.toFixed(2)}%`}
-                        </span>
-                        {!isCapturing && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span className="truncate">
-                              {run.width}×{run.height}
-                            </span>
-                          </>
-                        )}
-                      </div>
-                    </Button>
-                  );
-                })
+                      View all {runs.length} runs →
+                    </button>
+                  )}
+                </>
               )}
             </div>
           </div>
