@@ -72,7 +72,7 @@ export function LandingPage() {
                 Catch every visual shift before your users do.
               </h1>
               <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-[17px]">
-                Compare Figma designs, live sites, and local dev servers side by side with perceptual pixel diffs, live DOM X-Ray inspection, and ready-to-run Playwright scripts.
+                Compare a design or webpage with your live UI, spot what changed, and inspect the elements behind the difference. Works with Figma, screenshots, staging, and local pages.
               </p>
 
               <div className="mt-6 flex flex-wrap items-center justify-center gap-5">
@@ -81,7 +81,7 @@ export function LandingPage() {
                   data-testid="hero-open-studio"
                   className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-6 text-sm font-medium text-primary-foreground shadow-sm transition-colors duration-150 hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  Open SpecDiff Studio
+                  Try a comparison
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </Link>
                 <Link
@@ -96,7 +96,7 @@ export function LandingPage() {
               <div className="mt-5 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
                 <span>No SDK required</span>
                 <span aria-hidden="true">·</span>
-                <span>Figma OAuth &amp; PNG pairs</span>
+                <span>Figma, screenshots, and URLs</span>
                 <span aria-hidden="true">·</span>
                 <span>Linux, macOS &amp; Windows</span>
               </div>
@@ -106,6 +106,31 @@ export function LandingPage() {
             <div className="mt-9 sm:mt-11">
               <HeroDiffShowcase />
             </div>
+          </div>
+        </section>
+
+        {/* Three-step product workflow */}
+        <section aria-labelledby="how-it-works" className="border-b border-border bg-card/50 py-16 sm:py-20">
+          <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
+            <div className="mx-auto max-w-2xl text-center" data-reveal="hidden">
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">A simple review loop</p>
+              <h2 id="how-it-works" className="mt-3 font-display text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+                From two screens to a clear answer.
+              </h2>
+            </div>
+            <ol className="mt-10 grid gap-4 md:grid-cols-3">
+              {[
+                { n: '01', title: 'Choose what to compare', body: 'Use a Figma frame, screenshot, staging page, or local URL.' },
+                { n: '02', title: 'See what changed', body: 'Review the pages side by side, with an overlay or a highlighted diff.' },
+                { n: '03', title: 'Inspect and act', body: 'Trace a visual change to its DOM and CSS, then save a report or export a script.' },
+              ].map((step) => (
+                <li key={step.n} className="rounded-xl border border-border bg-background p-5 sm:p-6" data-reveal="hidden">
+                  <span className="font-mono text-xs font-semibold text-primary">{step.n}</span>
+                  <h3 className="mt-3 font-display text-lg font-semibold text-foreground">{step.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{step.body}</p>
+                </li>
+              ))}
+            </ol>
           </div>
         </section>
 
@@ -142,7 +167,7 @@ export function LandingPage() {
         {/* Scroll-linked Parallax Capabilities */}
         <ParallaxCapabilities />
 
-        {/* Competitive Matrix */}
+        {/* Product fit */}
         <CompetitiveMatrix />
 
         {/* Full-Bleed Atmospheric Parallax Local Dev & PWA Section */}
@@ -162,7 +187,7 @@ export function LandingPage() {
                 href="/studio"
                 className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-6 text-sm font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                Launch SpecDiff Studio
+                Try a comparison
                 <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
               <Link

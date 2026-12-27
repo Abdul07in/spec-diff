@@ -1,18 +1,63 @@
 'use client';
 
 import { useCallback, useRef, useState } from 'react';
+import Link from 'next/link';
 import { MoveHorizontal } from 'lucide-react';
-import baselineGridImg from '@/src/assets/images/specdiff_diff_baseline_1798361935647.jpg';
-import xrayBlueprintImg from '@/src/assets/images/specdiff_diff_xray_1798361933126.jpg';
 import { cn } from '@/src/lib/utils';
 
 type ShowcaseMode = 'split' | 'diff' | 'xray';
 
+function SampleStorefront({ variant }: { variant: 'baseline' | 'updated' }) {
+  const updated = variant === 'updated';
+
+  return (
+    <div className="absolute inset-0 overflow-hidden bg-[#f8f7f4] text-slate-900">
+      <div className="mx-auto h-full max-w-[980px] px-[6%] py-[3%] sm:px-[7%]">
+        <div className="flex items-center justify-between border-b border-slate-200 pb-[2%]">
+          <div className="flex items-center gap-2">
+            <span className={cn('flex size-6 items-center justify-center rounded-md text-[10px] font-bold text-white', updated ? 'bg-orange-600' : 'bg-slate-900')}>C</span>
+            <span className="font-display text-xs font-semibold tracking-tight sm:text-sm">Canvas &amp; Co.</span>
+          </div>
+          <div className="hidden items-center gap-5 text-[9px] text-slate-500 sm:flex">
+            <span>Shop</span><span>Our story</span><span>Journal</span>
+          </div>
+          <span className="rounded-full border border-slate-300 px-2.5 py-1 text-[8px] font-medium sm:text-[9px]">Bag (0)</span>
+        </div>
+
+        <div className="grid h-[82%] grid-cols-2 items-center gap-[5%] py-[3%]">
+          <div className="relative z-[1]">
+            <p className="text-[8px] font-semibold uppercase tracking-[0.18em] text-slate-500 sm:text-[10px]">Objects for slower living</p>
+            <h3 className={cn('mt-[4%] max-w-[11ch] font-display font-semibold leading-[1.04] tracking-tight', updated ? 'text-[clamp(1.35rem,3.8vw,3.5rem)]' : 'text-[clamp(1.2rem,3.1vw,2.8rem)]')}>
+              Made to feel like home.
+            </h3>
+            <p className="mt-[4%] max-w-[34ch] text-[9px] leading-relaxed text-slate-600 sm:text-xs">
+              Thoughtful pieces, natural textures, and the small details that make a room yours.
+            </p>
+            <button type="button" tabIndex={-1} className={cn('mt-[5%] rounded-md px-3 py-2 text-[8px] font-medium text-white sm:text-[10px]', updated ? 'bg-orange-600 px-4' : 'bg-slate-900')}>
+              Explore the collection <span aria-hidden="true">↗</span>
+            </button>
+          </div>
+          <div className={cn('relative aspect-[0.9] overflow-hidden rounded-xl', updated ? 'translate-y-[4%] bg-[#dbc8b1]' : 'bg-[#e6ddd0]')}>
+            <div className="absolute inset-[10%] rounded-[45%_45%_12%_12%] bg-gradient-to-br from-[#b9aa98] via-[#d5c8b9] to-[#f0e8de]" />
+            <div className="absolute bottom-[13%] left-[17%] right-[17%] h-[23%] rounded-[45%_45%_12%_12%] border-[5px] border-[#725f4e] bg-[#b8a38b] shadow-xl" />
+            <div className="absolute bottom-[9%] left-[21%] h-[8%] w-[4%] bg-[#725f4e]" />
+            <div className="absolute bottom-[9%] right-[21%] h-[8%] w-[4%] bg-[#725f4e]" />
+            <div className="absolute right-[13%] top-[12%] size-[18%] rounded-full bg-[#e9dfd2]/80" />
+            <div className="absolute bottom-[14%] left-[10%] h-[22%] w-[9%] rounded-t-full bg-[#6f7867]" />
+          </div>
+        </div>
+        <div className="absolute bottom-[8%] left-[7%] flex items-center gap-2 text-[8px] text-slate-500 sm:text-[9px]">
+          <span className="size-1.5 rounded-full bg-emerald-500" />
+          {updated ? 'Updated build' : 'Design baseline'}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function HeroDiffShowcase() {
   const [mode, setMode] = useState<ShowcaseMode>('split');
   const [splitPct, setSplitPct] = useState(52);
-  const [baselineFailed, setBaselineFailed] = useState(false);
-  const [xrayFailed, setXrayFailed] = useState(false);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const draggingRef = useRef(false);
 
@@ -42,35 +87,6 @@ export function HeroDiffShowcase() {
 
   return (
     <div className="relative mx-auto w-full max-w-[1160px]">
-      {/* Depth plane A: Left counter-drifting readout */}
-      <div
-        data-hero-layer="left"
-        className="hidden xl:block pointer-events-none absolute -left-10 top-24 z-20 w-52 rounded-xl border border-border bg-card/95 p-3.5 shadow-lg backdrop-blur-sm will-change-transform"
-      >
-        <div className="text-[11px] font-medium text-muted-foreground">Selected Region</div>
-        <div className="mt-1 font-mono text-xs font-semibold text-foreground tabular-nums">
-          header · 1440 × 72 px
-        </div>
-        <div className="mt-2.5 flex items-center justify-between border-t border-border pt-2 font-mono text-[11px] text-muted-foreground tabular-nums">
-          <span>Padding shift</span>
-          <span className="font-medium text-primary">+4 px</span>
-        </div>
-      </div>
-
-      {/* Depth plane B: Right counter-drifting readout */}
-      <div
-        data-hero-layer="right"
-        className="hidden xl:block pointer-events-none absolute -right-8 bottom-28 z-20 w-52 rounded-xl border border-border bg-card/95 p-3.5 shadow-lg backdrop-blur-sm will-change-transform"
-      >
-        <div className="text-[11px] font-medium text-muted-foreground">Perceptual YIQ Diff</div>
-        <div className="mt-1 font-mono text-lg font-semibold text-foreground tabular-nums">
-          0.42%
-        </div>
-        <div className="mt-1 text-[11px] text-muted-foreground">
-          Threshold 0.10 · AA ignored
-        </div>
-      </div>
-
       {/* Main interactive stage */}
       <div
         data-hero-layer="stage"
@@ -79,9 +95,9 @@ export function HeroDiffShowcase() {
         {/* Minimal toolbar */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-card px-4 py-2.5">
           <div className="flex items-center gap-2 text-xs text-muted-foreground min-w-0">
-            <span className="font-medium text-foreground truncate">checkout-hero.fig</span>
+            <span className="font-medium text-foreground truncate">Example design</span>
             <span aria-hidden="true">·</span>
-            <span className="font-mono text-[11px] truncate">localhost:5173</span>
+            <span className="font-mono text-[11px] truncate">Example live page</span>
           </div>
 
           <div
@@ -127,21 +143,10 @@ export function HeroDiffShowcase() {
             mode === 'split' && 'cursor-ew-resize touch-none',
           )}
         >
-          {/* Layer 1: Baseline surface */}
-          <div className="absolute inset-0 bg-gradient-to-br from-slate-100 via-slate-200 to-blue-100 dark:from-slate-900 dark:via-slate-800 dark:to-blue-950">
-            {!baselineFailed && (
-              <img
-                src={baselineGridImg.src}
-                alt="Architectural Swiss grid representing a baseline design frame"
-                referrerPolicy="no-referrer"
-                draggable={false}
-                onError={() => setBaselineFailed(true)}
-                className="h-full w-full object-cover"
-              />
-            )}
-          </div>
+          {/* A sample storefront makes the comparison understandable at a glance. */}
+          <SampleStorefront variant="baseline" />
 
-          {/* Layer 2: X-Ray Blueprint overlay clipped by slider in Split mode */}
+          {/* Updated storefront layer, clipped by the interactive divider. */}
           <div
             className="absolute inset-0 transition-opacity duration-200"
             style={{
@@ -154,32 +159,25 @@ export function HeroDiffShowcase() {
               opacity: mode === 'diff' ? 0 : 1,
             }}
           >
-            <div className="h-full w-full bg-[#0b1120]">
-              {!xrayFailed && (
-                <img
-                  src={xrayBlueprintImg.src}
-                  alt="Isometric translucent wireframe overlay representing DOM X-Ray inspection"
-                  referrerPolicy="no-referrer"
-                  draggable={false}
-                  onError={() => setXrayFailed(true)}
-                  className="h-full w-full object-cover"
-                />
-              )}
-            </div>
+            <SampleStorefront variant="updated" />
           </div>
 
           {/* Layer 3: Diff Highlight mode overlay */}
           {mode === 'diff' && (
             <div className="absolute inset-0 pointer-events-none">
-              <div className="absolute inset-0 bg-[#0b1120]/45" />
-              <div className="absolute left-[18%] top-[22%] h-[28%] w-[26%] border-2 border-rose-500/90 bg-rose-500/20" />
-              <div className="absolute left-[50%] top-[44%] h-[24%] w-[24%] border-2 border-rose-500/90 bg-rose-500/25" />
-              <div className="absolute left-[18%] top-[22%] -translate-y-full pb-1.5 font-mono text-[11px] font-medium text-white drop-shadow">
-                shift: +4px · 1,284 px
-              </div>
-              <div className="absolute left-[50%] top-[44%] -translate-y-full pb-1.5 font-mono text-[11px] font-medium text-white drop-shadow">
-                contrast delta: 0.14
-              </div>
+              <div className="absolute left-[8%] top-[17%] h-[13%] w-[28%] rounded-md border-2 border-rose-500 bg-rose-500/15 shadow-[0_0_0_999px_rgba(15,23,42,0.22)]" />
+              <div className="absolute left-[61%] top-[42%] h-[22%] w-[26%] rounded-lg border-2 border-rose-500 bg-rose-500/15" />
+              <div className="absolute left-[8%] top-[10%] rounded bg-rose-600 px-2 py-1 font-mono text-[10px] font-medium text-white shadow">Text and spacing changed</div>
+              <div className="absolute left-[61%] top-[35%] rounded bg-rose-600 px-2 py-1 font-mono text-[10px] font-medium text-white shadow">Card layout changed</div>
+            </div>
+          )}
+
+          {mode === 'xray' && (
+            <div className="pointer-events-none absolute inset-0">
+              <div className="absolute left-[7%] top-[16%] h-[16%] w-[31%] border border-sky-400 bg-sky-400/10" />
+              <div className="absolute left-[58%] top-[40%] h-[28%] w-[31%] border border-sky-400 bg-sky-400/10" />
+              <span className="absolute left-[7%] top-[12%] rounded bg-slate-950/85 px-2 py-1 font-mono text-[10px] text-sky-200">header · flex</span>
+              <span className="absolute left-[58%] top-[36%] rounded bg-slate-950/85 px-2 py-1 font-mono text-[10px] text-sky-200">product-card · grid</span>
             </div>
           )}
 
@@ -209,6 +207,12 @@ export function HeroDiffShowcase() {
             </div>
           )}
         </div>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 px-1">
+        <p className="text-xs text-muted-foreground">Interactive concept preview · sample visuals and values</p>
+        <Link href="/studio?tab=compare" className="text-xs font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm">
+          Open comparison workspace <span aria-hidden="true">→</span>
+        </Link>
       </div>
     </div>
   );

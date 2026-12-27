@@ -44,7 +44,7 @@ export function LandingHeader() {
           data-testid="header-open-studio"
           className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-4 text-[13px] font-medium text-primary-foreground shadow-xs whitespace-nowrap shrink-0 transition-colors duration-150 hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          Open Studio
+          Try a comparison
           <ArrowRight className="size-3.5" aria-hidden="true" />
         </Link>
       </div>

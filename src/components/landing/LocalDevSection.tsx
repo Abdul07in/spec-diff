@@ -77,7 +77,10 @@ export function LocalDevSection() {
               Install as a desktop app. Test every local port.
             </h2>
             <p className="text-base leading-relaxed text-slate-300">
-              Run SpecDiff on your own machine to inspect apps served from any local port before pushing a branch. Works natively across Linux, macOS, and Windows using your installed Chrome, Edge, Brave, or Chromium.
+              Compare apps running on localhost before you push a branch. Your development site can stay on your machine; there is no need to deploy it just to inspect the UI.
+            </p>
+            <p className="text-sm leading-relaxed text-slate-300/90">
+              The local launcher is available for Linux, macOS, and Windows.
             </p>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 font-mono text-xs text-slate-300/90 tabular-nums">
               <span>localhost:5173</span>

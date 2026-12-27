@@ -27,11 +27,11 @@ const CHAPTERS: Chapter[] = [
     num: '01.',
     title: 'Pixel-Accurate Comparison Engine',
     description:
-      'Compare Figma frames, staging vs. production URLs, or dropped PNG pairs side by side. Perceptual YIQ diffing filters font-smoothing noise so you only review real visual regressions.',
+      'Compare a Figma frame, uploaded screenshot, or two web pages. Review the result side by side, as an overlay, or with a highlighted pixel diff.',
     details: [
-      'Direct Figma OAuth import without manual exports',
-      'Side-by-side, overlay blend, and crimson diff masks',
-      'Draw ignore regions over live timestamps and charts',
+      'Import a Figma frame or use a PNG screenshot',
+      'Side-by-side, overlay, and difference views',
+      'Mask dynamic areas and ignore anti-aliasing noise',
     ],
     ctaLabel: 'Open Compare Studio',
     ctaHref: '/studio?tab=compare',
@@ -43,11 +43,11 @@ const CHAPTERS: Chapter[] = [
     num: '02.',
     title: 'Live Browser X-Ray & Sync Scroll',
     description:
-      'Inspect two real websites simultaneously inside a live Chromium viewport. Freeze loaders once pages settle, scroll both frames in lockstep, and read exact CSS properties and box dimensions.',
+      'Inspect live pages in Chromium, compare their DOM and computed styles, and follow layout changes down to individual elements.',
     details: [
-      'Stop loaders before comparison runs so dynamic apps stay clean',
-      'Synchronized scrolling across live captures and diff results',
-      'Click any element to inspect padding, font metrics, and diffs',
+      'Browse live pages at selectable viewport sizes',
+      'Compare matching elements and their computed styles',
+      'Inspect DOM structure, box dimensions, and CSS values',
     ],
     ctaLabel: 'Try Browser X-Ray',
     ctaHref: '/studio?tab=xray',
@@ -116,10 +116,10 @@ export function ParallaxCapabilities() {
     >
       <div className="max-w-2xl" data-reveal="hidden">
         <h2 className="font-display text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-          Built for teams who check the real rendered pixels.
+          Compare the UI people actually use.
         </h2>
         <p className="mt-4 text-base leading-relaxed text-muted-foreground">
-          Most visual testing tools force you into Storybook wrappers or expensive snapshot plans. SpecDiff works straight against any URL, Figma frame, or local port.
+          Start with the design or page you have. Compare it with a live build, then inspect the visual and DOM details in one workspace.
         </p>
       </div>
 
