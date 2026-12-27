@@ -1,6 +1,5 @@
-const CACHE_NAME = 'specdiff-shell-v1';
+const CACHE_NAME = 'specdiff-shell-v2';
 const PRECACHE_URLS = [
-  '/',
   '/manifest.webmanifest',
   '/icon.svg',
   '/pwa-192x192.png',
@@ -38,31 +37,18 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-  // Never intercept API calls, OAuth routes, or cross-origin requests (e.g., localhost targets)
+  // Never intercept cross-origin requests, API calls, OAuth routes, or Next.js/Turbopack bundles
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/auth/')) return;
-
-  // Navigation requests: network-first, fall back to cached app shell when offline
-  if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          if (response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put('/', copy)).catch(() => {});
-          }
-          return response;
-        })
-        .catch(() =>
-          caches.match(request).then((cached) => cached || caches.match('/')),
-        ),
-    );
+  if (
+    url.pathname.startsWith('/_next/') ||
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/auth/')
+  ) {
     return;
   }
 
-  // Static app bundles & icons: cache-first / stale-while-revalidate
+  // Only cache stable, unhashed PWA metadata & icon assets
   if (
-    url.pathname.startsWith('/_next/static/') ||
     url.pathname.startsWith('/pwa-') ||
     url.pathname === '/icon.svg' ||
     url.pathname === '/apple-touch-icon.png' ||
@@ -81,6 +67,26 @@ self.addEventListener('fetch', (event) => {
           .catch(() => cached);
         return cached || networkFetch;
       }),
+    );
+    return;
+  }
+
+  // Navigation requests: always prefer fresh network HTML to avoid stale chunk references.
+  // Only fall back to a cached offline shell when the network is genuinely unavailable.
+  if (request.mode === 'navigate') {
+    const isDevHost = url.hostname.startsWith('ais-dev-');
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response.ok && !isDevHost) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(url.pathname, copy)).catch(() => {});
+          }
+          return response;
+        })
+        .catch(() =>
+          caches.match(url.pathname).then((cached) => cached || caches.match('/')),
+        ),
     );
   }
 });

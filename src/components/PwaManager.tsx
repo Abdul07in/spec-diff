@@ -11,8 +11,23 @@ export function PwaManager() {
     if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
 
     const register = () => {
+      // Proactively remove legacy caches that may hold stale Next.js/Turbopack chunks
+      if ('caches' in window) {
+        caches
+          .keys()
+          .then((keys) =>
+            Promise.all(
+              keys
+                .filter((key) => key.startsWith('specdiff-shell-') && key !== 'specdiff-shell-v2')
+                .map((key) => caches.delete(key)),
+            ),
+          )
+          .catch(() => {});
+      }
+
       navigator.serviceWorker
-        .register('/sw.js', { scope: '/' })
+        .register('/sw.js', { scope: '/', updateViaCache: 'none' })
+        .then((registration) => registration.update().catch(() => {}))
         .catch(() => {
           // Silently ignore in restricted preview iframes or non-secure contexts
         });

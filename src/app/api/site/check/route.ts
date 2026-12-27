@@ -1,10 +1,8 @@
-import { NextRequest, NextResponse } from 'next/server';
-import {
-  assertSafeExternalUrl,
-  checkFrameability,
-  extractTitle,
-} from '@/server/urlSafety';
+import { NextRequest } from 'next/server';
+import { checkFrameability, extractTitle } from '@/server/urlSafety';
 import { parseComparisonUrl } from '@/src/engine/figmaUrl';
+import { apiError, apiSuccess, safeErrorMessage } from '@/src/server/api/response';
+import { resolveSafeRedirectUrl } from '@/src/server/security/safeFetch';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -14,10 +12,7 @@ export async function POST(req: NextRequest) {
   const rawUrl = typeof body.url === 'string' ? body.url.trim() : '';
   const parsedCheck = parseComparisonUrl(rawUrl);
   if (!parsedCheck.valid || !parsedCheck.normalizedUrl) {
-    return NextResponse.json(
-      { ok: false, error: parsedCheck.error || 'Invalid URL.' },
-      { status: 400 },
-    );
+    return apiError(parsedCheck.error || 'Invalid URL.');
   }
 
   const start = Date.now();
@@ -31,49 +26,20 @@ export async function POST(req: NextRequest) {
   })();
 
   try {
-    let currentUrl = await assertSafeExternalUrl(parsedCheck.normalizedUrl);
-    let response: Response | null = null;
-
-    for (let hop = 0; hop < 3; hop++) {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 6000);
-      try {
-        response = await fetch(currentUrl.toString(), {
-          method: 'GET',
-          redirect: 'manual',
-          signal: controller.signal,
-          headers: {
-            'User-Agent': 'SpecDiff-Inspector/1.0',
-            Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5',
-          },
-        });
-      } finally {
-        clearTimeout(timer);
-      }
-
-      if (
-        response.status >= 300 &&
-        response.status < 400 &&
-        response.headers.get('location')
-      ) {
-        const next = new URL(response.headers.get('location')!, currentUrl);
-        currentUrl = await assertSafeExternalUrl(next.toString());
-        continue;
-      }
-      break;
-    }
+    const { finalUrl, response } = await resolveSafeRedirectUrl(parsedCheck.normalizedUrl, {
+      method: 'GET',
+      maxHops: 3,
+      timeoutMs: 6000,
+      headers: {
+        Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5',
+      },
+    });
 
     if (!response) {
-      return NextResponse.json(
-        {
-          ok: false,
-          url: parsedCheck.normalizedUrl,
-          frameable: false,
-          isFigmaMake,
-          error: 'No response received from target URL.',
-        },
-        { status: 500 },
-      );
+      return apiError('No response received from target URL.', {
+        status: 500,
+        extra: { url: parsedCheck.normalizedUrl, frameable: false, isFigmaMake },
+      });
     }
 
     const { frameable, reason } = checkFrameability(response.headers);
@@ -93,9 +59,8 @@ export async function POST(req: NextRequest) {
       title = extractTitle(collected);
     }
 
-    return NextResponse.json({
-      ok: true,
-      url: currentUrl.toString(),
+    return apiSuccess({
+      url: finalUrl.toString(),
       statusCode: response.status,
       title,
       responseTimeMs: Date.now() - start,
@@ -104,17 +69,8 @@ export async function POST(req: NextRequest) {
       isFigmaMake,
     });
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : 'Unable to reach hosted website URL.';
-    return NextResponse.json(
-      {
-        ok: false,
-        url: parsedCheck.normalizedUrl,
-        frameable: false,
-        isFigmaMake,
-        error: message,
-      },
-      { status: 400 },
-    );
+    return apiError(safeErrorMessage(err, 'Unable to reach hosted website URL.'), {
+      extra: { url: parsedCheck.normalizedUrl, frameable: false, isFigmaMake },
+    });
   }
 }

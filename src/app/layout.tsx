@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { DM_Sans, IBM_Plex_Mono, Plus_Jakarta_Sans } from 'next/font/google';
-import { ThemeProvider } from '@/src/components/ThemeProvider';
-import { PwaManager } from '@/src/components/PwaManager';
+import { AppProviders } from '@/src/providers/app-providers';
+import { serverEnv } from '@/src/server/env';
 import '@/src/index.css';
 
 const dmSans = DM_Sans({
@@ -26,7 +26,7 @@ const ibmPlexMono = IBM_Plex_Mono({
   variable: '--font-ibm-plex-mono',
 });
 
-const SITE_URL = process.env.APP_URL || 'http://localhost:3000';
+const SITE_URL = serverEnv.appUrl;
 const TITLE = 'SpecDiff — Visual Regression & Pixel Diff Studio';
 const DESCRIPTION =
   'Compare Figma designs, live sites, and QA vs Prod environments pixel-by-pixel with real-time diffing, detailed reports, and automated test scripts.';
@@ -122,10 +122,7 @@ export default function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
-        <ThemeProvider>
-          {children}
-          <PwaManager />
-        </ThemeProvider>
+        <AppProviders>{children}</AppProviders>
       </body>
     </html>
   );
