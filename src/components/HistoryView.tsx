@@ -63,10 +63,11 @@ function sourceMeta(kind: RegressionRun['sourceKind']): {
   label: string;
   icon: typeof Frame;
 } {
-  if (kind === 'figma-design') return { label: 'Figma Design', icon: Frame };
-  if (kind === 'figma-make') return { label: 'Figma Make Site', icon: Globe };
-  if (kind === 'hosted-vs-hosted') return { label: 'QA vs Prod', icon: GitCompareArrows };
-  return { label: 'Image Upload', icon: ImageUp };
+  if (kind === 'figma-design') return { label: 'Figma Frame', icon: Frame };
+  if (kind === 'figma-make') return { label: 'Figma vs Live', icon: Globe };
+  if (kind === 'screenshot-vs-url') return { label: 'Shot vs Live', icon: ImageUp };
+  if (kind === 'hosted-vs-hosted') return { label: 'URL vs URL', icon: GitCompareArrows };
+  return { label: 'Image Pair', icon: ImageUp };
 }
 
 export function HistoryView({

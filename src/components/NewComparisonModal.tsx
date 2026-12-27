@@ -13,6 +13,7 @@ import {
   ScanLine,
   Smartphone,
   Tablet,
+  Workflow,
 } from 'lucide-react';
 import { Alert, AlertDescription } from '@/src/components/ui/alert';
 import { Badge } from '@/src/components/ui/badge';
@@ -49,6 +50,7 @@ export interface NewComparisonPayload {
   suite: string;
   sourceKind: ComparisonSourceKind;
   captureMode?: CaptureMode;
+  targetSelector?: string;
   authMode?: AuthMode;
   baselineName: string;
   baselineSrc: string;
@@ -66,6 +68,7 @@ export interface EnqueueCapturePayload {
   suite: string;
   sourceKind: ComparisonSourceKind;
   captureMode?: CaptureMode;
+  targetSelector?: string;
   authConfig?: AuthConfig;
   width: number;
   height: number;
@@ -85,6 +88,7 @@ interface NewComparisonModalProps {
   figmaConnected?: boolean;
   siteCaptureAvailable?: boolean;
   onOpenSettings?: () => void;
+  onOpenFlows?: () => void;
 }
 
 const VIEWPORT_PRESETS = [
@@ -102,11 +106,13 @@ async function requestSiteCapture(
   height: number,
   fullPage = false,
   auth?: AuthConfig,
+  selector?: string,
 ): Promise<{ dataUrl: string; width: number; height: number }> {
+  const cleanSelector = selector?.trim() || undefined;
   const res = await fetch('/api/site/capture', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ url, width, height, fullPage, auth }),
+    body: JSON.stringify({ url, width, height, fullPage, auth, selector: cleanSelector }),
   });
   const data = (await res.json()) as {
     ok?: boolean;
@@ -134,12 +140,14 @@ export function NewComparisonModal({
   figmaConnected = false,
   siteCaptureAvailable = false,
   onOpenSettings,
+  onOpenFlows,
 }: NewComparisonModalProps) {
   const [tab, setTab] = useState<ComparisonSourceKind>(initialMode);
   const [title, setTitle] = useState('');
   const [suite, setSuite] = useState('Visual QA');
   const [viewportId, setViewportId] = useState<ViewportPresetId>('desktop');
   const [captureMode, setCaptureMode] = useState<CaptureMode>('viewport');
+  const [targetSelector, setTargetSelector] = useState('');
   const [authState, setAuthState] = useState<AuthFormState>(() => createEmptyAuthState('none'));
 
   const [figmaUrl, setFigmaUrl] = useState('');
@@ -305,6 +313,7 @@ export function NewComparisonModal({
         activeViewport.height,
         captureMode === 'full-page',
         authConfig,
+        targetSelector,
       );
       const host = new URL(parsed.normalizedUrl).hostname;
       if (target === 'baselineEnv') {
@@ -357,6 +366,7 @@ export function NewComparisonModal({
         return;
       }
 
+      const cleanSelector = targetSelector.trim() || undefined;
       if (!baselineSrc && !actualSrc && captureAvailable && onEnqueueCapture) {
         const baseLabel = baselineEnvLabel.trim() || new URL(parsedBase.normalizedUrl).hostname;
         const targetLabel = targetEnvLabel.trim() || new URL(parsedTarget.normalizedUrl).hostname;
@@ -366,6 +376,7 @@ export function NewComparisonModal({
           suite: suite.trim() || 'Environment Diff',
           sourceKind: 'hosted-vs-hosted',
           captureMode,
+          targetSelector: cleanSelector,
           authConfig,
           width: activeViewport.width,
           height: activeViewport.height,
@@ -400,6 +411,7 @@ export function NewComparisonModal({
             activeViewport.height,
             isFull,
             authConfig,
+            cleanSelector,
           );
           setSubmitStatus(`Capturing ${targetLabel}...`);
           const targetCap = await requestSiteCapture(
@@ -408,6 +420,7 @@ export function NewComparisonModal({
             activeViewport.height,
             isFull,
             authConfig,
+            cleanSelector,
           );
           finalBaseSrc = baseCap.dataUrl;
           finalActualSrc = targetCap.dataUrl;
@@ -421,6 +434,8 @@ export function NewComparisonModal({
           title: cleanTitle,
           suite: suite.trim() || 'Environment Diff',
           sourceKind: 'hosted-vs-hosted',
+          captureMode,
+          targetSelector: cleanSelector,
           baselineName: baseLabel,
           baselineSrc: useLive ? '' : finalBaseSrc,
           baselineUrl: parsedBase.normalizedUrl,
@@ -439,16 +454,24 @@ export function NewComparisonModal({
       return;
     }
 
-    if (tab === 'figma-make') {
+    if (tab === 'figma-make' || tab === 'screenshot-vs-url') {
+      const isShotVsUrl = tab === 'screenshot-vs-url';
       const parsed = parseComparisonUrl(hostedUrl);
       if (!parsed.valid || !parsed.normalizedUrl) {
         setError(parsed.error || 'Enter a valid website URL.');
         return;
       }
       if (!baselineSrc) {
-        setError('Upload or import a baseline Figma design image to compare against the website.');
+        setError(
+          isShotVsUrl
+            ? 'Upload a baseline screenshot to compare against the live website.'
+            : 'Upload or import a baseline Figma design image to compare against the website.',
+        );
         return;
       }
+
+      const cleanSelector = targetSelector.trim() || undefined;
+      const defaultBaselineName = isShotVsUrl ? 'Baseline Screenshot' : 'Figma Baseline';
 
       if (!actualSrc && captureAvailable && onEnqueueCapture) {
         const host = new URL(parsed.normalizedUrl).hostname;
@@ -456,12 +479,13 @@ export function NewComparisonModal({
         onEnqueueCapture({
           title: cleanTitle,
           suite: suite.trim() || 'Visual QA',
-          sourceKind: 'figma-make',
+          sourceKind: tab,
           captureMode,
+          targetSelector: cleanSelector,
           authConfig,
           width: activeViewport.width,
           height: activeViewport.height,
-          baselineName: baselineName || 'Figma Baseline',
+          baselineName: baselineName || defaultBaselineName,
           baselineSrc,
           actualName: host,
           actualUrl: parsed.normalizedUrl,
@@ -482,11 +506,15 @@ export function NewComparisonModal({
 
         if (!finalActualSrc && captureAvailable) {
           const host = new URL(parsed.normalizedUrl).hostname;
+          const authConfig = buildAuthConfigFromState(authState);
           setSubmitStatus(`Capturing ${host}...`);
           const cap = await requestSiteCapture(
             parsed.normalizedUrl,
             activeViewport.width,
             activeViewport.height,
+            captureMode === 'full-page',
+            authConfig,
+            cleanSelector,
           );
           finalActualSrc = cap.dataUrl;
           finalActualName = `${host} (${cap.width}×${cap.height})`;
@@ -497,8 +525,10 @@ export function NewComparisonModal({
         await onSubmit({
           title: cleanTitle,
           suite: suite.trim() || 'Visual QA',
-          sourceKind: 'figma-make',
-          baselineName: baselineName || 'Figma Baseline',
+          sourceKind: tab,
+          captureMode,
+          targetSelector: cleanSelector,
+          baselineName: baselineName || defaultBaselineName,
           baselineSrc,
           actualName: useLive
             ? new URL(parsed.normalizedUrl).hostname
@@ -554,14 +584,17 @@ export function NewComparisonModal({
     }
   };
 
+  const isSingleUrlTab = tab === 'figma-make' || tab === 'screenshot-vs-url';
+  const isUrlCaptureTab = isSingleUrlTab || tab === 'hosted-vs-hosted';
+
   const willAutoCapture =
     captureAvailable &&
-    ((tab === 'figma-make' && !actualSrc) ||
+    ((isSingleUrlTab && !actualSrc) ||
       (tab === 'hosted-vs-hosted' && !baselineSrc && !actualSrc));
 
   const isLiveAction =
     !captureAvailable &&
-    ((tab === 'figma-make' && !actualSrc) ||
+    ((isSingleUrlTab && !actualSrc) ||
       (tab === 'hosted-vs-hosted' && (!baselineSrc || !actualSrc)));
 
   return (
@@ -570,7 +603,7 @@ export function NewComparisonModal({
         <DialogHeader>
           <DialogTitle>New Visual Comparison</DialogTitle>
           <DialogDescription>
-            Compare Figma designs, live websites, two hosted environments, or uploaded screenshots.
+            Compare live URL vs live URL, Figma vs live URL, screenshot vs live URL, or any uploaded image pair.
           </DialogDescription>
         </DialogHeader>
 
@@ -583,13 +616,14 @@ export function NewComparisonModal({
               setError('');
             }}
           >
-            <TabsList className="grid w-full grid-cols-4 h-10 p-1" aria-label="Comparison source">
+            <TabsList className="grid w-full grid-cols-5 h-10 p-1" aria-label="Comparison source">
               {(
                 [
-                  { id: 'figma-design', label: 'Figma Design', shortLabel: 'Figma', icon: Frame },
-                  { id: 'figma-make', label: 'Figma Make', shortLabel: 'Make', icon: Globe },
-                  { id: 'hosted-vs-hosted', label: 'QA vs Prod', shortLabel: 'Env', icon: GitCompareArrows },
-                  { id: 'upload', label: 'Upload Pair', shortLabel: 'Upload', icon: ImageUp },
+                  { id: 'hosted-vs-hosted', label: 'URL vs URL', shortLabel: 'URLs', icon: GitCompareArrows },
+                  { id: 'figma-make', label: 'Figma vs Live', shortLabel: 'Figma', icon: Globe },
+                  { id: 'screenshot-vs-url', label: 'Shot vs Live', shortLabel: 'Shot', icon: Camera },
+                  { id: 'figma-design', label: 'Figma Frame', shortLabel: 'Frame', icon: Frame },
+                  { id: 'upload', label: 'Image Pair', shortLabel: 'Pair', icon: ImageUp },
                 ] as const
               ).map((item) => {
                 const Icon = item.icon;
@@ -597,11 +631,11 @@ export function NewComparisonModal({
                   <TabsTrigger
                     key={item.id}
                     value={item.id}
-                    className="min-w-0 px-1 sm:px-2 py-1.5 text-[11px] sm:text-xs gap-1"
+                    className="min-w-0 px-1 sm:px-1.5 py-1.5 text-[10px] sm:text-[11px] gap-1"
                   >
                     <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-                    <span className="sm:hidden truncate">{item.shortLabel}</span>
-                    <span className="hidden sm:inline">{item.label}</span>
+                    <span className="md:hidden truncate">{item.shortLabel}</span>
+                    <span className="hidden md:inline truncate">{item.label}</span>
                   </TabsTrigger>
                 );
               })}
@@ -633,7 +667,7 @@ export function NewComparisonModal({
           </div>
 
           {/* Viewport & Capture Mode selector for real website captures */}
-          {(tab === 'figma-make' || tab === 'hosted-vs-hosted') && captureAvailable && (
+          {isUrlCaptureTab && captureAvailable && (
             <div className="space-y-3">
               <div className="space-y-1.5">
                 <Label>Capture Viewport</Label>
@@ -678,6 +712,47 @@ export function NewComparisonModal({
                     </TabsTrigger>
                   </TabsList>
                 </Tabs>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="cmp-selector">Element / Area Selector (Optional)</Label>
+                  {targetSelector && (
+                    <button
+                      type="button"
+                      onClick={() => setTargetSelector('')}
+                      className="text-[11px] text-muted-foreground hover:text-foreground cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+                <Input
+                  id="cmp-selector"
+                  type="text"
+                  value={targetSelector}
+                  onChange={(e) => setTargetSelector(e.target.value)}
+                  placeholder="e.g. header, .pricing-card, #checkout-modal"
+                  className="font-mono text-xs"
+                  maxLength={300}
+                />
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] text-muted-foreground">Quick target:</span>
+                  {(['header', 'nav', 'main', 'footer'] as const).map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setTargetSelector(preset)}
+                      className={`px-2 py-0.5 rounded-md border text-[11px] font-mono transition-colors cursor-pointer ${
+                        targetSelector.trim() === preset
+                          ? 'border-primary/40 bg-primary/10 text-primary'
+                          : 'border-border bg-background text-muted-foreground hover:text-foreground hover:bg-muted/60'
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <AuthConfigSection value={authState} onChange={setAuthState} />
@@ -739,10 +814,12 @@ export function NewComparisonModal({
             </div>
           )}
 
-          {/* Figma Make / Live website URL */}
-          {tab === 'figma-make' && (
+          {/* Single Live website URL (Figma vs Live / Screenshot vs Live) */}
+          {isSingleUrlTab && (
             <div className="space-y-2">
-              <Label htmlFor="hosted-url">Website URL</Label>
+              <Label htmlFor="hosted-url">
+                {tab === 'screenshot-vs-url' ? 'Live Website URL to Compare Against' : 'Website URL'}
+              </Label>
               <div className="flex flex-col sm:flex-row gap-2">
                 <Input
                   id="hosted-url"
@@ -949,7 +1026,9 @@ export function NewComparisonModal({
               <span className="block text-xs font-medium text-foreground">
                 {tab === 'hosted-vs-hosted'
                   ? `${baselineEnvLabel || 'Baseline'} Screenshot (Optional)`
-                  : 'Baseline Design Image'}
+                  : tab === 'screenshot-vs-url'
+                    ? 'Baseline Screenshot (PNG/JPG/WebP)'
+                    : 'Baseline Design Image'}
               </span>
               <input
                 type="file"
@@ -985,8 +1064,8 @@ export function NewComparisonModal({
 
             <label className="block cursor-pointer space-y-1.5">
               <span className="block text-xs font-medium text-foreground">
-                {tab === 'figma-make'
-                  ? 'Actual Screenshot (Optional)'
+                {isSingleUrlTab
+                  ? 'Live Site Capture (Optional)'
                   : tab === 'hosted-vs-hosted'
                     ? `${targetEnvLabel || 'Target'} Screenshot (Optional)`
                     : 'Actual Build Image'}
@@ -1013,7 +1092,7 @@ export function NewComparisonModal({
                   <>
                     <ImageUp className="size-5 text-muted-foreground mb-1.5" aria-hidden="true" />
                     <span className="text-xs font-medium text-foreground">
-                      {tab === 'figma-make' || tab === 'hosted-vs-hosted'
+                      {isUrlCaptureTab
                         ? captureAvailable
                           ? 'Auto-captured on submit'
                           : 'Upload capture for pixel diff'
@@ -1031,6 +1110,27 @@ export function NewComparisonModal({
               <AlertCircle className="size-4" aria-hidden="true" />
               <AlertDescription>{error}</AlertDescription>
             </Alert>
+          )}
+
+          {onOpenFlows && (
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/35 px-3 py-2 text-xs">
+              <div className="flex items-center gap-2 min-w-0 text-muted-foreground">
+                <Workflow className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+                <span className="truncate">
+                  Need to check after a click, login, modal, or filter?
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenFlows();
+                }}
+                className="shrink-0 font-medium text-primary hover:underline cursor-pointer"
+              >
+                Use Automated Flows
+              </button>
+            </div>
           )}
 
           <DialogFooter>

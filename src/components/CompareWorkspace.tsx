@@ -36,7 +36,7 @@ import {
 } from '@/src/components/ui/tooltip';
 import { cn } from '@/src/lib/utils';
 import { ComparisonViewport } from './ComparisonViewport';
-import { InspectorRail } from './InspectorRail';
+import { InspectorRail, type RegionAnnotationPatch } from './InspectorRail';
 import {
   HIGHLIGHT_COLORS,
   type CaptureJob,
@@ -84,6 +84,8 @@ interface CompareWorkspaceProps {
   onAddMask: (mask: MaskRect) => void;
   onMaskRegion: (region: DiffRegion) => void;
   onRemoveMask: (maskId: string) => void;
+  onUpdateRegionAnnotation?: (regionId: string, patch: RegionAnnotationPatch) => void;
+  onOpenInXRay?: (url: string, selector?: string) => void;
   antialiasedPixels: number;
   ignoredPixels: number;
   durationMs: number;
@@ -122,6 +124,8 @@ export function CompareWorkspace({
   onAddMask,
   onMaskRegion,
   onRemoveMask,
+  onUpdateRegionAnnotation,
+  onOpenInXRay,
   antialiasedPixels,
   ignoredPixels,
   durationMs,
@@ -370,6 +374,8 @@ export function CompareWorkspace({
             onSelectRegion={onSelectRegion}
             onMaskRegion={onMaskRegion}
             onRemoveMask={onRemoveMask}
+            onUpdateRegionAnnotation={onUpdateRegionAnnotation}
+            onOpenInXRay={onOpenInXRay}
             antialiasedPixels={antialiasedPixels}
             ignoredPixels={ignoredPixels}
             durationMs={durationMs}

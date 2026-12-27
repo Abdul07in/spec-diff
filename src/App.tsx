@@ -3,6 +3,7 @@
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Camera,
   Download,
   FileBarChart2,
   FileCode2,
@@ -24,17 +25,20 @@ import {
   ScanSearch,
   Search,
   Sun,
+  Workflow,
 } from 'lucide-react';
 import { Button } from '@/src/components/ui/button';
 import { useTheme } from './components/ThemeProvider';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { Sidebar, type ActiveTab } from './components/Sidebar';
 import type { EditRunPayload } from './components/EditRunModal';
+import type { RegionAnnotationPatch } from './components/InspectorRail';
 import type {
   EnqueueCapturePayload,
   NewComparisonPayload,
 } from './components/NewComparisonModal';
 import { loadSavedRuns, saveRuns } from './utils/storage';
+import { mergeRegionAnnotations } from './utils/issueExport';
 import {
   DEFAULT_DIFF_OPTIONS,
   HIGHLIGHT_COLORS,
@@ -150,7 +154,9 @@ async function captureUrlPng(
   signal?: AbortSignal,
   captureMode: CaptureMode = 'viewport',
   auth?: AuthConfig,
+  selector?: string,
 ): Promise<CaptureResultMeta> {
+  const cleanSelector = selector?.trim() || undefined;
   const res = await fetch('/api/site/capture', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -160,6 +166,7 @@ async function captureUrlPng(
       height,
       fullPage: captureMode === 'full-page',
       auth,
+      selector: cleanSelector,
     }),
     signal,
   });
@@ -196,24 +203,24 @@ const LAUNCHER_CARDS: {
 }[] = [
   {
     id: 'hosted-vs-hosted',
-    title: 'QA vs Prod Websites',
+    title: 'Live URL vs Live URL',
     description:
-      'Enter two live URLs to capture real screenshots and highlight pixel regressions.',
+      'Capture two live sites (or a specific CSS element) and highlight pixel regressions.',
     icon: GitCompareArrows,
   },
   {
-    id: 'figma-design',
-    title: 'Figma Design vs Build',
+    id: 'figma-make',
+    title: 'Figma vs Live URL',
     description:
-      'Import a frame from your connected Figma account or upload an exported PNG.',
-    icon: Frame,
+      'Compare a Figma design frame against a live hosted or localhost website URL.',
+    icon: Globe,
   },
   {
-    id: 'figma-make',
-    title: 'Figma Make Live Site',
+    id: 'screenshot-vs-url',
+    title: 'Screenshot vs Live URL',
     description:
-      'Compare a baseline Figma frame against a live hosted website URL.',
-    icon: Globe,
+      'Upload a baseline screenshot and diff it directly against any live website or element.',
+    icon: Camera,
   },
   {
     id: 'upload',
@@ -293,6 +300,7 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [modalInitialMode, setModalInitialMode] =
     useState<ComparisonSourceKind>('hosted-vs-hosted');
+  const [xrayTarget, setXrayTarget] = useState<{ url: string; selector?: string } | null>(null);
 
   const [figmaStatus, setFigmaStatus] = useState<FigmaAuthStatus>({
     connected: false,
@@ -481,7 +489,7 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
               criticalCount: result.regions.filter((rg) => rg.severity === 'critical').length,
               status: result.status,
               threshold: effectiveOptions.threshold,
-              regions: result.regions,
+              regions: mergeRegionAnnotations(r.regions, result.regions),
             };
           }),
         );
@@ -571,6 +579,27 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
     void notify('info', 'Ignore mask removed');
   };
 
+  const handleUpdateRegionAnnotation = (regionId: string, patch: RegionAnnotationPatch) => {
+    if (!activeRun) return;
+    setRuns((prev) =>
+      prev.map((r) =>
+        r.id === activeRun.id
+          ? {
+              ...r,
+              regions: r.regions.map((reg) =>
+                reg.id === regionId ? { ...reg, ...patch } : reg,
+              ),
+            }
+          : r,
+      ),
+    );
+  };
+
+  const handleOpenInXRay = (url: string, selector?: string) => {
+    setXrayTarget({ url, selector });
+    setActiveTab('xray');
+  };
+
   const handleDeleteRun = (runId: string) => {
     const runningJobs = captureJobs.filter((j) => j.runId === runId);
     for (const job of runningJobs) {
@@ -638,6 +667,7 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
             signal,
             job.captureMode ?? 'viewport',
             job.authConfig,
+            job.targetSelector,
           ).then((res) => {
             completedLegs += 1;
             updateJob(job.id, (j) => ({
@@ -663,6 +693,7 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
             signal,
             job.captureMode ?? 'viewport',
             job.authConfig,
+            job.targetSelector,
           ).then((res) => {
             completedLegs += 1;
             updateJob(job.id, (j) => ({
@@ -696,6 +727,7 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
             signal,
             job.captureMode ?? 'viewport',
             job.authConfig,
+            job.targetSelector,
           );
           actualSrc = targetRes.dataUrl;
           actualWidth = targetRes.width;
@@ -780,8 +812,9 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
               failThresholdPercent: currentDiffOptions.failThresholdPercent,
               isLiveFrame: false,
               captureMode: job.captureMode ?? r.captureMode,
+              targetSelector: job.targetSelector ?? r.targetSelector,
               authMode: job.authConfig?.mode ?? r.authMode,
-              regions: result.regions,
+              regions: mergeRegionAnnotations(r.regions, result.regions),
               baselineMeta: {
                 ...r.baselineMeta,
                 name: isDual ? `${job.baselineName} (${baseWidth}×${baseHeight})` : r.baselineMeta.name,
@@ -864,6 +897,7 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
             : `Async pixel comparison against ${payload.actualName}.`,
           sourceKind: payload.sourceKind,
           captureMode: payload.captureMode ?? 'viewport',
+          targetSelector: payload.targetSelector,
           authMode: payload.authConfig?.mode,
           baselineMeta: {
             kind: isDual ? 'hosted-vs-hosted' : 'figma-design',
@@ -916,6 +950,7 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
         suite: payload.suite,
         sourceKind: payload.sourceKind,
         captureMode: payload.captureMode ?? 'viewport',
+        targetSelector: payload.targetSelector,
         authConfig: payload.authConfig,
         width: payload.width,
         height: payload.height,
@@ -1006,6 +1041,7 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
         suite: activeRun.suite,
         sourceKind: activeRun.sourceKind,
         captureMode: activeRun.captureMode ?? 'viewport',
+        targetSelector: activeRun.targetSelector,
         width: activeRun.width || 1280,
         height: activeRun.height || 760,
         baselineName: activeRun.baselineMeta.name.replace(/\s*\(\d+×\d+\)$/, ''),
@@ -1032,6 +1068,7 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
           suite: run.suite,
           sourceKind: run.sourceKind,
           captureMode: run.captureMode ?? 'viewport',
+          targetSelector: run.targetSelector,
           width: run.width || 1280,
           height: run.height || 760,
           baselineName: run.baselineMeta.name.replace(/\s*\(\d+×\d+\)$/, ''),
@@ -1060,6 +1097,8 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
           ? `Live side-by-side comparison: ${payload.baselineName} vs. ${payload.actualName}.`
           : 'Live side-by-side comparison against hosted website URL.',
         sourceKind: payload.sourceKind,
+        captureMode: payload.captureMode ?? 'viewport',
+        targetSelector: payload.targetSelector,
         baselineMeta: {
           kind: isDualHosted ? 'hosted-vs-hosted' : 'figma-design',
           name: payload.baselineName,
@@ -1128,6 +1167,7 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
       description: `Pixel comparison (${payload.baselineName} vs ${payload.actualName}).`,
       sourceKind: payload.sourceKind,
       captureMode: payload.captureMode ?? 'viewport',
+      targetSelector: payload.targetSelector,
       authMode: payload.authMode,
       baselineMeta: {
         kind:
@@ -1147,9 +1187,11 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
         kind:
           payload.sourceKind === 'figma-make'
             ? 'figma-make'
-            : payload.sourceKind === 'hosted-vs-hosted'
-              ? 'hosted-vs-hosted'
-              : 'upload',
+            : payload.sourceKind === 'screenshot-vs-url'
+              ? 'screenshot-vs-url'
+              : payload.sourceKind === 'hosted-vs-hosted'
+                ? 'hosted-vs-hosted'
+                : 'upload',
         name: payload.actualName,
         url: payload.actualUrl,
         viewport: `${raster.width}×${raster.height}`,
@@ -1268,7 +1310,7 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
             threshold: payload.threshold,
             failThresholdPercent: payload.failThresholdPercent,
             isLiveFrame: false,
-            regions: result.regions,
+            regions: mergeRegionAnnotations(r.regions, result.regions),
             baselineMeta: {
               ...r.baselineMeta,
               kind: isDual
@@ -1771,6 +1813,8 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
           >
             <XRayView
               siteCaptureAvailable={siteCaptureAvailable}
+              initialUrl={xrayTarget?.url}
+              focusSelector={xrayTarget?.selector}
               focusMode={focusMode}
               onToggleFocusMode={() => setFocusMode((v) => !v)}
             />
@@ -1838,6 +1882,26 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
                   );
                 })}
               </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 pt-1 text-xs text-muted-foreground">
+                <button
+                  type="button"
+                  onClick={() => openModalWithMode('figma-design')}
+                  className="inline-flex items-center gap-1.5 hover:text-foreground transition-colors cursor-pointer"
+                >
+                  <Frame className="size-3.5 text-primary" aria-hidden="true" />
+                  Import a Figma Frame URL
+                </button>
+                <span aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  onClick={() => handleSelectTab('flows')}
+                  className="inline-flex items-center gap-1.5 hover:text-foreground transition-colors cursor-pointer"
+                >
+                  <Workflow className="size-3.5 text-primary" aria-hidden="true" />
+                  Compare across interactive states with Automated Flows
+                </button>
+              </div>
             </div>
           </main>
         ) : activeTab === 'compare' ? (
@@ -1865,6 +1929,8 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
             onAddMask={handleAddMask}
             onMaskRegion={handleMaskRegion}
             onRemoveMask={handleRemoveMask}
+            onUpdateRegionAnnotation={handleUpdateRegionAnnotation}
+            onOpenInXRay={handleOpenInXRay}
             antialiasedPixels={aaSkipped}
             ignoredPixels={ignoredPx}
             durationMs={passDurationMs}
@@ -1907,6 +1973,7 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
           figmaConnected={figmaStatus.connected}
           siteCaptureAvailable={siteCaptureAvailable}
           onOpenSettings={() => handleSelectTab('settings')}
+          onOpenFlows={() => handleSelectTab('flows')}
         />
       )}
       {editModalOpen && activeRun && (

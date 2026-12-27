@@ -89,6 +89,7 @@ export interface SiteCaptureResult {
 
 export interface SiteCaptureOptions {
   fullPage?: boolean;
+  selector?: string;
   auth?: AuthConfig;
 }
 
@@ -116,7 +117,10 @@ export async function captureWebsiteScreenshot(
   }
 
   const { width, height } = clampViewport(requestedWidth, requestedHeight);
-  const needsCdp = Boolean(options.fullPage || (options.auth && options.auth.mode !== 'none'));
+  const selector = options.selector?.trim() || undefined;
+  const needsCdp = Boolean(
+    options.fullPage || selector || (options.auth && options.auth.mode !== 'none'),
+  );
   activeCaptures += 1;
 
   try {
@@ -127,6 +131,7 @@ export async function captureWebsiteScreenshot(
         width,
         height,
         fullPage: Boolean(options.fullPage),
+        selector,
         auth: options.auth,
       });
     }

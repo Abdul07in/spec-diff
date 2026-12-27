@@ -2,10 +2,15 @@ import { useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
+  Check,
   CheckCircle2,
+  Copy,
+  Download,
   EyeOff,
   Info,
+  MessageSquareText,
   Radio,
+  ScanSearch,
   ShieldCheck,
   Trash2,
   XCircle,
@@ -13,6 +18,8 @@ import {
 import { Badge } from '@/src/components/ui/badge';
 import { Button } from '@/src/components/ui/button';
 import { Card } from '@/src/components/ui/card';
+import { Input } from '@/src/components/ui/input';
+import { Label } from '@/src/components/ui/label';
 import { ScrollArea } from '@/src/components/ui/scroll-area';
 import { Separator } from '@/src/components/ui/separator';
 import { Tabs, TabsList, TabsTrigger } from '@/src/components/ui/tabs';
@@ -22,12 +29,22 @@ import {
   TooltipTrigger,
 } from '@/src/components/ui/tooltip';
 import { cn } from '@/src/lib/utils';
+import {
+  formatRegionIssueMarkdown,
+  formatRunIssuesMarkdown,
+  getIssueStatusLabel,
+} from '../utils/issueExport';
 import type {
   DefectSeverity,
   DiffRegion,
+  IssueStatus,
   MaskRect,
   RegressionRun,
 } from '../types/diff';
+
+export type RegionAnnotationPatch = Partial<
+  Pick<DiffRegion, 'note' | 'expected' | 'issueStatus'>
+>;
 
 interface InspectorRailProps {
   run: RegressionRun;
@@ -35,6 +52,8 @@ interface InspectorRailProps {
   onSelectRegion: (id: string | null) => void;
   onMaskRegion: (region: DiffRegion) => void;
   onRemoveMask: (maskId: string) => void;
+  onUpdateRegionAnnotation?: (regionId: string, patch: RegionAnnotationPatch) => void;
+  onOpenInXRay?: (url: string, selector?: string) => void;
   antialiasedPixels: number;
   ignoredPixels: number;
   durationMs: number;
@@ -60,17 +79,34 @@ function statusDisplay(status: RegressionRun['status'], isLive?: boolean): {
   return { label: 'Failed', variant: 'destructive', icon: XCircle };
 }
 
+function issueStatusClasses(status: IssueStatus, active: boolean): string {
+  if (!active) {
+    return 'border-border bg-background text-muted-foreground hover:text-foreground hover:bg-muted/60';
+  }
+  if (status === 'accepted') {
+    return 'border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300';
+  }
+  if (status === 'fixed') {
+    return 'border-sky-500/40 bg-sky-500/12 text-sky-700 dark:text-sky-300';
+  }
+  return 'border-amber-500/40 bg-amber-500/12 text-amber-800 dark:text-amber-300';
+}
+
 export function InspectorRail({
   run,
   selectedRegionId,
   onSelectRegion,
   onMaskRegion,
   onRemoveMask,
+  onUpdateRegionAnnotation,
+  onOpenInXRay,
   antialiasedPixels,
   ignoredPixels,
   durationMs,
 }: InspectorRailProps) {
   const [sevFilter, setSevFilter] = useState<'all' | DefectSeverity>('all');
+  const [copiedRegionId, setCopiedRegionId] = useState<string | null>(null);
+  const [exportedAll, setExportedAll] = useState(false);
 
   const filteredRegions =
     sevFilter === 'all'
@@ -79,11 +115,53 @@ export function InspectorRail({
 
   const st = statusDisplay(run.status, run.isLiveFrame);
   const StatusIcon = st.icon;
+  const xrayUrl = run.actualMeta.url || run.baselineMeta.url;
+
+  const handleCopyIssue = async (region: DiffRegion) => {
+    const md = formatRegionIssueMarkdown(run, region);
+    try {
+      await navigator.clipboard.writeText(md);
+    } catch {
+      // Fallback ignored when clipboard permission is unavailable
+    }
+    setCopiedRegionId(region.id);
+    window.setTimeout(() => {
+      setCopiedRegionId((prev) => (prev === region.id ? null : prev));
+    }, 1800);
+  };
+
+  const handleExportAllIssues = async () => {
+    const md = formatRunIssuesMarkdown(run);
+    try {
+      const slug = run.title
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '') || 'specdiff-issues';
+      const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${slug}-issues.md`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch {
+      // Continue to clipboard fallback
+    }
+    try {
+      await navigator.clipboard.writeText(md);
+    } catch {
+      // Ignore if clipboard blocked
+    }
+    setExportedAll(true);
+    window.setTimeout(() => setExportedAll(false), 2000);
+  };
 
   return (
     <aside
       aria-label="Visual diff inspector"
-      className="w-full lg:w-[330px] shrink-0 border-t lg:border-t-0 lg:border-l border-border bg-card flex flex-col lg:h-[calc(100vh-56px-53px)] lg:sticky lg:top-[109px]"
+      className="w-full lg:w-[340px] shrink-0 border-t lg:border-t-0 lg:border-l border-border bg-card flex flex-col lg:h-[calc(100vh-56px-53px)] lg:sticky lg:top-[109px]"
     >
       {/* Summary metrics */}
       <div className="p-4 border-b border-border shrink-0 space-y-3">
@@ -128,6 +206,18 @@ export function InspectorRail({
           </div>
         </div>
 
+        {run.targetSelector && (
+          <>
+            <Separator />
+            <div className="flex items-center justify-between gap-2 text-[11px]">
+              <span className="text-muted-foreground shrink-0">Scoped target</span>
+              <code className="font-mono text-foreground truncate max-w-[190px] bg-muted/60 px-1.5 py-0.5 rounded-sm">
+                {run.targetSelector}
+              </code>
+            </div>
+          </>
+        )}
+
         {!run.isLiveFrame && (antialiasedPixels > 0 || ignoredPixels > 0) && (
           <>
             <Separator />
@@ -142,13 +232,37 @@ export function InspectorRail({
 
       {/* Defect Regions Filter */}
       <div className="px-4 pt-3 pb-2.5 border-b border-border shrink-0 space-y-2.5">
-        <div className="flex items-center justify-between">
-          <h3 className="text-[13px] font-semibold text-foreground">
-            Detected Differences
-          </h3>
-          <Badge variant="secondary" className="font-mono tabular-nums" data-testid="region-count">
-            {run.regions.length}
-          </Badge>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <h3 className="text-[13px] font-semibold text-foreground truncate">
+              Detected Differences
+            </h3>
+            <Badge variant="secondary" className="font-mono tabular-nums" data-testid="region-count">
+              {run.regions.length}
+            </Badge>
+          </div>
+          {!run.isLiveFrame && run.regions.length > 0 && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleExportAllIssues}
+                  className="h-6 px-2 text-[11px] gap-1 shrink-0"
+                  data-testid="export-issues-btn"
+                >
+                  {exportedAll ? (
+                    <Check className="size-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                  ) : (
+                    <Download className="size-3" aria-hidden="true" />
+                  )}
+                  {exportedAll ? 'Exported' : 'Export .md'}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="left">Download & copy all findings as Markdown</TooltipContent>
+            </Tooltip>
+          )}
         </div>
 
         <Tabs
@@ -186,12 +300,17 @@ export function InspectorRail({
               const active = region.id === selectedRegionId;
               const sev = severityMeta(region.severity);
               const SevIcon = sev.icon;
+              const issueStatus: IssueStatus = region.issueStatus ?? 'open';
+              const hasAnnotation = Boolean(region.note?.trim() || region.expected?.trim());
+              const regionSelector = region.targetSelector || run.targetSelector;
+              const isCopied = copiedRegionId === region.id;
+
               return (
                 <div
                   key={region.id}
                   className={cn(
                     'px-4 py-3 transition-colors',
-                    active ? 'bg-accent/80' : 'hover:bg-muted/40',
+                    active ? 'bg-accent/60' : 'hover:bg-muted/40',
                   )}
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -199,6 +318,7 @@ export function InspectorRail({
                       type="button"
                       onClick={() => onSelectRegion(active ? null : region.id)}
                       className="text-left flex-1 min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm cursor-pointer"
+                      data-testid={`region-row-${region.index}`}
                     >
                       <div className="flex flex-wrap items-center gap-1.5 text-xs">
                         <span className="font-mono font-semibold text-foreground tabular-nums">
@@ -209,12 +329,32 @@ export function InspectorRail({
                           {region.severity}
                         </Badge>
                         <span className="text-muted-foreground truncate">{region.category}</span>
+                        {issueStatus !== 'open' && (
+                          <span
+                            className={cn(
+                              'ml-auto text-[10px] font-medium',
+                              issueStatus === 'accepted'
+                                ? 'text-emerald-700 dark:text-emerald-400'
+                                : 'text-sky-700 dark:text-sky-400',
+                            )}
+                          >
+                            {getIssueStatusLabel(issueStatus)}
+                          </span>
+                        )}
                       </div>
                       <div className="mt-1.5 text-xs text-muted-foreground leading-snug">
                         {region.description}
                       </div>
-                      <div className="mt-1.5 font-mono text-[11px] tabular-nums text-muted-foreground">
-                        x:{region.x} y:{region.y} · {region.width}×{region.height}px · {region.areaPercent.toFixed(2)}%
+                      <div className="mt-1.5 flex items-center gap-2 font-mono text-[11px] tabular-nums text-muted-foreground">
+                        <span className="truncate">
+                          x:{region.x} y:{region.y} · {region.width}×{region.height}px · {region.areaPercent.toFixed(2)}%
+                        </span>
+                        {hasAnnotation && !active && (
+                          <MessageSquareText
+                            className="size-3 shrink-0 text-primary"
+                            aria-label="Has saved note"
+                          />
+                        )}
                       </div>
                     </button>
                     <Tooltip>
@@ -233,6 +373,133 @@ export function InspectorRail({
                       <TooltipContent side="left">Ignore this region in budget</TooltipContent>
                     </Tooltip>
                   </div>
+
+                  {/* Expanded contextual detail, X-Ray handoff & issue annotation */}
+                  {active && (
+                    <div className="mt-3 pt-3 border-t border-border/80 space-y-3">
+                      <div className="rounded-md border border-border bg-background/80 p-2.5 space-y-1.5 text-[11px]">
+                        <div className="font-semibold text-foreground">Element & Region Context</div>
+                        <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-muted-foreground font-mono tabular-nums">
+                          <span>Pos: {region.x}, {region.y}px</span>
+                          <span>Size: {region.width}×{region.height}px</span>
+                          <span>Area: {region.areaPercent.toFixed(2)}%</span>
+                          <span>Pixels: {region.pixelCount.toLocaleString()}</span>
+                        </div>
+                        {regionSelector && (
+                          <div className="pt-1 flex items-center gap-1.5 text-muted-foreground">
+                            <span className="shrink-0">Selector:</span>
+                            <code className="font-mono text-foreground truncate bg-muted px-1 py-0.5 rounded-xs">
+                              {regionSelector}
+                            </code>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        {xrayUrl && onOpenInXRay && (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => onOpenInXRay(xrayUrl, regionSelector)}
+                            className="h-7 px-2.5 text-[11px] gap-1.5 flex-1"
+                            data-testid="inspect-in-xray-btn"
+                          >
+                            <ScanSearch className="size-3.5 shrink-0" aria-hidden="true" />
+                            Inspect in X-Ray
+                          </Button>
+                        )}
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleCopyIssue(region)}
+                          className={cn(
+                            'h-7 px-2.5 text-[11px] gap-1.5',
+                            !(xrayUrl && onOpenInXRay) && 'flex-1',
+                          )}
+                          data-testid="copy-issue-btn"
+                        >
+                          {isCopied ? (
+                            <Check className="size-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                          ) : (
+                            <Copy className="size-3.5" aria-hidden="true" />
+                          )}
+                          {isCopied ? 'Copied' : 'Copy Issue'}
+                        </Button>
+                      </div>
+
+                      {onUpdateRegionAnnotation && (
+                        <div className="space-y-2.5">
+                          <div className="space-y-1">
+                            <Label className="text-[11px] text-muted-foreground">Issue Status</Label>
+                            <div className="grid grid-cols-3 gap-1.5">
+                              {(['open', 'accepted', 'fixed'] as const).map((statusOption) => (
+                                <button
+                                  key={statusOption}
+                                  type="button"
+                                  onClick={() =>
+                                    onUpdateRegionAnnotation(region.id, {
+                                      issueStatus: statusOption,
+                                    })
+                                  }
+                                  aria-pressed={issueStatus === statusOption}
+                                  className={cn(
+                                    'h-7 rounded-md border text-[11px] font-medium transition-colors cursor-pointer',
+                                    issueStatusClasses(statusOption, issueStatus === statusOption),
+                                  )}
+                                >
+                                  {getIssueStatusLabel(statusOption)}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
+                          <div className="space-y-1">
+                            <Label
+                              htmlFor={`region-expected-${region.id}`}
+                              className="text-[11px] text-muted-foreground"
+                            >
+                              Expected behavior
+                            </Label>
+                            <Input
+                              id={`region-expected-${region.id}`}
+                              type="text"
+                              value={region.expected ?? ''}
+                              onChange={(e) =>
+                                onUpdateRegionAnnotation(region.id, {
+                                  expected: e.target.value,
+                                })
+                              }
+                              placeholder="e.g. Primary CTA keeps 16px horizontal padding"
+                              className="h-8 text-xs"
+                            />
+                          </div>
+
+                          <div className="space-y-1">
+                            <Label
+                              htmlFor={`region-note-${region.id}`}
+                              className="text-[11px] text-muted-foreground"
+                            >
+                              Reviewer note
+                            </Label>
+                            <textarea
+                              id={`region-note-${region.id}`}
+                              rows={2}
+                              value={region.note ?? ''}
+                              onChange={(e) =>
+                                onUpdateRegionAnnotation(region.id, {
+                                  note: e.target.value,
+                                })
+                              }
+                              placeholder="Add context for your teammate or issue tracker..."
+                              className="w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring resize-y"
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               );
             })}

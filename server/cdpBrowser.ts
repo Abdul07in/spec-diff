@@ -559,13 +559,65 @@ async function capturePngFromSession(
   width: number,
   height: number,
   fullPage: boolean,
+  selector?: string,
 ): Promise<{ dataUrl: string; width: number; height: number; bytes: number }> {
-  await stabilizeAndAutoScroll(session, height, fullPage);
+  await stabilizeAndAutoScroll(session, height, fullPage && !selector);
 
+  let clipX = 0;
+  let clipY = 0;
   let captureWidth = width;
   let captureHeight = height;
+  const trimmedSelector = selector?.trim() || '';
 
-  if (fullPage) {
+  if (trimmedSelector) {
+    if (trimmedSelector.length > 300 || /[\u0000-\u001f\u007f]/.test(trimmedSelector)) {
+      throw new Error('CSS selector is invalid or exceeds 300 characters.');
+    }
+
+    const box = await session.evaluate<{
+      found: boolean;
+      error?: string;
+      x?: number;
+      y?: number;
+      width?: number;
+      height?: number;
+    }>(`(() => {
+      try {
+        const el = document.querySelector(${JSON.stringify(trimmedSelector)});
+        if (!el) return { found: false };
+        el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+        const rect = el.getBoundingClientRect();
+        return {
+          found: true,
+          x: Math.max(0, rect.left + window.scrollX),
+          y: Math.max(0, rect.top + window.scrollY),
+          width: rect.width,
+          height: rect.height,
+        };
+      } catch (err) {
+        return { found: false, error: err && err.message ? String(err.message) : 'Invalid CSS selector.' };
+      }
+    })()`);
+
+    if (box?.error) {
+      throw new Error(`Invalid CSS selector "${trimmedSelector}": ${box.error}`);
+    }
+    if (!box?.found) {
+      throw new Error(`Element matching "${trimmedSelector}" was not found on the page.`);
+    }
+
+    const rawW = Math.round(box.width ?? 0);
+    const rawH = Math.round(box.height ?? 0);
+    if (rawW < 1 || rawH < 1) {
+      throw new Error(`Element matching "${trimmedSelector}" is hidden or has zero size.`);
+    }
+
+    await sleep(120);
+    clipX = Math.max(0, Math.floor(box.x ?? 0));
+    clipY = Math.max(0, Math.floor(box.y ?? 0));
+    captureWidth = Math.min(4096, rawW);
+    captureHeight = Math.min(4096, rawH);
+  } else if (fullPage) {
     const metrics = await session
       .send<{
         contentSize?: { width?: number; height?: number };
@@ -584,10 +636,10 @@ async function capturePngFromSession(
     {
       format: 'png',
       fromSurface: true,
-      captureBeyondViewport: fullPage,
+      captureBeyondViewport: fullPage || Boolean(trimmedSelector),
       clip: {
-        x: 0,
-        y: 0,
+        x: clipX,
+        y: clipY,
         width: captureWidth,
         height: captureHeight,
         scale: 1,
@@ -628,6 +680,7 @@ export async function captureWebsiteWithCdp(options: {
   width: number;
   height: number;
   fullPage: boolean;
+  selector?: string;
   auth?: AuthConfig;
 }): Promise<{
   dataUrl: string;
@@ -650,6 +703,7 @@ export async function captureWebsiteWithCdp(options: {
       options.width,
       options.height,
       options.fullPage,
+      options.selector,
     );
     return {
       ...shot,

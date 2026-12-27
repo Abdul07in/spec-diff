@@ -75,6 +75,8 @@ import type {
 
 interface XRayViewProps {
   siteCaptureAvailable: boolean;
+  initialUrl?: string;
+  focusSelector?: string;
   focusMode?: boolean;
   onToggleFocusMode?: () => void;
 }
@@ -124,11 +126,20 @@ const FORWARD_KEYS = new Set([
 
 export function XRayView({
   siteCaptureAvailable,
+  initialUrl,
+  focusSelector,
   focusMode = false,
   onToggleFocusMode,
 }: XRayViewProps) {
   const [workspaceMode, setWorkspaceMode] = useState<'single' | 'compare'>('single');
-  const [urlInput, setUrlInput] = useState('https://example.com');
+  const [urlInput, setUrlInput] = useState(initialUrl?.trim() || 'https://example.com');
+  useEffect(() => {
+    const trimmed = initialUrl?.trim();
+    if (trimmed) {
+      setUrlInput(trimmed);
+      setWorkspaceMode('single');
+    }
+  }, [initialUrl]);
   const [viewportId, setViewportId] = useState('1280');
   const [mode, setMode] = useState<XRayMode>('browse');
   const [inspectorTab, setInspectorTab] = useState<XRayInspectorTab>('overview');
@@ -1306,6 +1317,15 @@ export function XRayView({
                 )}
                 <span>{liveSessionId ? 'Go' : 'Open Live'}</span>
               </Button>
+              {focusSelector && (
+                <code
+                  className="hidden xl:inline-flex items-center h-7 px-2 rounded-md border border-primary/30 bg-primary/10 text-[11px] font-mono text-primary max-w-[160px] truncate"
+                  title={`Focused selector from Compare: ${focusSelector}`}
+                  data-testid="xray-focus-selector"
+                >
+                  {focusSelector}
+                </code>
+              )}
               {liveSessionId && (
                 <Button
                   type="button"

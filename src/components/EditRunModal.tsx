@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import {
   AlertCircle,
+  Camera,
   CheckCircle2,
   Frame,
   GitCompareArrows,
@@ -120,7 +121,9 @@ export function EditRunModal({
     run.sourceKind === 'figma-design' ? run.baselineMeta.url || '' : '',
   );
   const [hostedUrl, setHostedUrl] = useState(
-    run.sourceKind === 'figma-make' ? run.actualMeta.url || '' : '',
+    run.sourceKind === 'figma-make' || run.sourceKind === 'screenshot-vs-url'
+      ? run.actualMeta.url || ''
+      : '',
   );
 
   const [baselineEnvLabel, setBaselineEnvLabel] = useState(
@@ -161,7 +164,11 @@ export function EditRunModal({
     setCaptureMode(run.captureMode ?? 'viewport');
     setAuthState(createEmptyAuthState(run.authMode ?? 'none'));
     setFigmaUrl(run.sourceKind === 'figma-design' ? run.baselineMeta.url || '' : '');
-    setHostedUrl(run.sourceKind === 'figma-make' ? run.actualMeta.url || '' : '');
+    setHostedUrl(
+      run.sourceKind === 'figma-make' || run.sourceKind === 'screenshot-vs-url'
+        ? run.actualMeta.url || ''
+        : '',
+    );
     setBaselineEnvLabel(stripViewportSuffix(run.baselineMeta.name) || 'Production');
     setBaselineEnvUrl(run.sourceKind === 'hosted-vs-hosted' ? run.baselineMeta.url || '' : '');
     setTargetEnvLabel(stripViewportSuffix(run.actualMeta.name) || 'QA');
@@ -229,7 +236,9 @@ export function EditRunModal({
 
   const canRecapture =
     siteCaptureAvailable &&
-    (sourceKind === 'hosted-vs-hosted' || sourceKind === 'figma-make');
+    (sourceKind === 'hosted-vs-hosted' ||
+      sourceKind === 'figma-make' ||
+      sourceKind === 'screenshot-vs-url');
 
   const submitWithOption = async (recaptureAfterSave: boolean) => {
     setError('');
@@ -265,14 +274,18 @@ export function EditRunModal({
         setError('Attach screenshots for both environments, or clear both and click Save & Re-capture.');
         return;
       }
-    } else if (sourceKind === 'figma-make') {
+    } else if (sourceKind === 'figma-make' || sourceKind === 'screenshot-vs-url') {
       const pHost = parseComparisonUrl(hostedUrl);
       if (!pHost.valid || !pHost.normalizedUrl) {
         setError(pHost.error || 'Enter a valid website URL.');
         return;
       }
       if (!baselineSrc) {
-        setError('Baseline Figma image is required for Figma Make comparisons.');
+        setError(
+          sourceKind === 'screenshot-vs-url'
+            ? 'Baseline screenshot is required for Screenshot vs Live URL comparisons.'
+            : 'Baseline Figma image is required for Figma vs Live URL comparisons.',
+        );
         return;
       }
       nextActualUrl = pHost.normalizedUrl;
@@ -355,21 +368,22 @@ export function EditRunModal({
               setCheckResult(null);
             }}
           >
-            <TabsList className="grid w-full grid-cols-4 h-10 p-1" aria-label="Comparison source">
+            <TabsList className="grid w-full grid-cols-5 h-10 p-1" aria-label="Comparison source">
               {(
                 [
-                  { id: 'figma-design', label: 'Figma Design', shortLabel: 'Figma', icon: Frame },
-                  { id: 'figma-make', label: 'Figma Make', shortLabel: 'Make', icon: Globe },
-                  { id: 'hosted-vs-hosted', label: 'QA vs Prod', shortLabel: 'Env', icon: GitCompareArrows },
-                  { id: 'upload', label: 'Upload Pair', shortLabel: 'Upload', icon: ImageUp },
+                  { id: 'hosted-vs-hosted', label: 'URL vs URL', shortLabel: 'URLs', icon: GitCompareArrows },
+                  { id: 'figma-make', label: 'Figma vs Live', shortLabel: 'Figma', icon: Globe },
+                  { id: 'screenshot-vs-url', label: 'Shot vs Live', shortLabel: 'Shot', icon: Camera },
+                  { id: 'figma-design', label: 'Figma Frame', shortLabel: 'Frame', icon: Frame },
+                  { id: 'upload', label: 'Image Pair', shortLabel: 'Pair', icon: ImageUp },
                 ] as const
               ).map((item) => {
                 const Icon = item.icon;
                 return (
-                  <TabsTrigger key={item.id} value={item.id} className="min-w-0 px-1 sm:px-2 py-1.5 text-[11px] sm:text-xs gap-1">
+                  <TabsTrigger key={item.id} value={item.id} className="min-w-0 px-1 sm:px-1.5 py-1.5 text-[10px] sm:text-[11px] gap-1">
                     <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-                    <span className="sm:hidden truncate">{item.shortLabel}</span>
-                    <span className="hidden sm:inline">{item.label}</span>
+                    <span className="md:hidden truncate">{item.shortLabel}</span>
+                    <span className="hidden md:inline truncate">{item.label}</span>
                   </TabsTrigger>
                 );
               })}
@@ -401,7 +415,9 @@ export function EditRunModal({
           </div>
 
           {/* Viewport, Capture Scope & Authentication */}
-          {(sourceKind === 'figma-make' || sourceKind === 'hosted-vs-hosted') && (
+          {(sourceKind === 'figma-make' ||
+            sourceKind === 'screenshot-vs-url' ||
+            sourceKind === 'hosted-vs-hosted') && (
             <div className="space-y-3">
               <div className="space-y-1.5">
                 <Label>Capture Viewport</Label>
@@ -466,7 +482,7 @@ export function EditRunModal({
             </div>
           )}
 
-          {sourceKind === 'figma-make' && (
+          {(sourceKind === 'figma-make' || sourceKind === 'screenshot-vs-url') && (
             <div className="space-y-2">
               <Label htmlFor="edit-hosted-url">Website URL</Label>
               <div className="flex gap-2">
@@ -698,7 +714,10 @@ export function EditRunModal({
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-medium text-foreground">Actual Image</span>
-                {actualSrc && (sourceKind === 'hosted-vs-hosted' || sourceKind === 'figma-make') && (
+                {actualSrc &&
+                  (sourceKind === 'hosted-vs-hosted' ||
+                    sourceKind === 'figma-make' ||
+                    sourceKind === 'screenshot-vs-url') && (
                   <Button
                     type="button"
                     variant="ghost"

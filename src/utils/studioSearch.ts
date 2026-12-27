@@ -96,9 +96,10 @@ export function getStatusSearchLabel(status: RegressionStatus, isLiveFrame?: boo
 
 function getSourceSearchLabel(kind: RegressionRun['sourceKind']): string {
   if (kind === 'figma-design') return 'figma design frame';
-  if (kind === 'figma-make') return 'figma make live site';
-  if (kind === 'hosted-vs-hosted') return 'qa prod website url';
-  return 'upload image png jpg';
+  if (kind === 'figma-make') return 'figma make vs live site';
+  if (kind === 'screenshot-vs-url') return 'screenshot image vs live url website';
+  if (kind === 'hosted-vs-hosted') return 'qa prod url vs url live website';
+  return 'upload image pair png jpg';
 }
 
 export interface RunSearchResult {

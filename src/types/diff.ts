@@ -2,7 +2,10 @@ export type ComparisonSourceKind =
   | 'figma-design'
   | 'figma-make'
   | 'hosted-vs-hosted'
+  | 'screenshot-vs-url'
   | 'upload';
+
+export type IssueStatus = 'open' | 'accepted' | 'fixed';
 
 export type ComparisonMode = 'side-by-side' | 'slider' | 'overlay' | 'diff';
 
@@ -60,6 +63,14 @@ export interface DiffRegion {
   label: string;
   description: string;
   ignored: boolean;
+  /** Optional user note explaining this finding for teammates or issue trackers */
+  note?: string;
+  /** Optional expected behavior description */
+  expected?: string;
+  /** Optional triage status */
+  issueStatus?: IssueStatus;
+  /** Optional CSS selector context when comparing a scoped element */
+  targetSelector?: string;
 }
 
 export interface DiffResult {
@@ -214,6 +225,8 @@ export interface RegressionRun {
   sourceKind: ComparisonSourceKind;
   captureMode?: CaptureMode;
   authMode?: AuthMode;
+  /** Optional CSS selector used to capture a specific page area or element */
+  targetSelector?: string;
   baselineMeta: SourceMeta;
   actualMeta: SourceMeta;
   /** Data URLs for baseline and actual raster images */
@@ -309,6 +322,7 @@ export interface CaptureJob {
   suite: string;
   sourceKind: ComparisonSourceKind;
   captureMode?: CaptureMode;
+  targetSelector?: string;
   authConfig?: AuthConfig;
   width: number;
   height: number;

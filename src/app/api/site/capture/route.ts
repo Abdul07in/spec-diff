@@ -14,6 +14,7 @@ export async function POST(req: NextRequest) {
     width?: unknown;
     height?: unknown;
     fullPage?: unknown;
+    selector?: unknown;
     auth?: unknown;
   };
 
@@ -21,6 +22,17 @@ export async function POST(req: NextRequest) {
   const parsedCheck = parseComparisonUrl(rawUrl);
   if (!parsedCheck.valid || !parsedCheck.normalizedUrl) {
     return apiError(parsedCheck.error || 'Invalid website URL.');
+  }
+
+  let selector: string | undefined;
+  if (typeof body.selector === 'string') {
+    const trimmed = body.selector.trim();
+    if (trimmed) {
+      if (trimmed.length > 300 || /[\u0000-\u001f\u007f]/.test(trimmed)) {
+        return apiError('CSS selector is invalid or exceeds 300 characters.');
+      }
+      selector = trimmed;
+    }
   }
 
   try {
@@ -38,7 +50,7 @@ export async function POST(req: NextRequest) {
       finalUrl.toString(),
       typeof body.width === 'number' ? body.width : undefined,
       typeof body.height === 'number' ? body.height : undefined,
-      { fullPage, auth },
+      { fullPage, selector, auth },
     );
 
     return apiSuccess({
@@ -49,6 +61,7 @@ export async function POST(req: NextRequest) {
       bytes: capture.bytes,
       durationMs: capture.durationMs,
       fullPage,
+      selector,
     });
   } catch (err) {
     return apiError(safeErrorMessage(err, 'Unable to capture website screenshot.'));
