@@ -94,6 +94,8 @@ interface CompareWorkspaceProps {
   onCaptureLiveRun: () => void;
   activeJob?: CaptureJob;
   onCancelCaptureJob?: (jobId: string) => void;
+  focusMode?: boolean;
+  onToggleFocusMode?: () => void;
 }
 
 export function CompareWorkspace({
@@ -130,6 +132,8 @@ export function CompareWorkspace({
   onCaptureLiveRun,
   activeJob,
   onCancelCaptureJob,
+  focusMode = false,
+  onToggleFocusMode,
 }: CompareWorkspaceProps) {
   const [syncScroll, setSyncScroll] = useState(true);
   const [fullPageCompact, setFullPageCompact] = useState(true);
@@ -310,7 +314,7 @@ export function CompareWorkspace({
               variant="ghost"
               size="icon-xs"
               aria-label="Zoom out"
-              onClick={() => onChangeZoom((z) => Math.max(60, z - 15))}
+              onClick={() => onChangeZoom((z) => Math.max(15, z - 15))}
               className="size-6"
             >
               <Minus className="size-3" />
@@ -323,7 +327,7 @@ export function CompareWorkspace({
               variant="ghost"
               size="icon-xs"
               aria-label="Zoom in"
-              onClick={() => onChangeZoom((z) => Math.min(180, z + 15))}
+              onClick={() => onChangeZoom((z) => Math.min(400, z + 15))}
               className="size-6"
             >
               <Plus className="size-3" />
@@ -332,12 +336,13 @@ export function CompareWorkspace({
         </div>
       </div>
 
-      <main className="flex-1 flex flex-col lg:flex-row min-h-0">
+      <main className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
         <ComparisonViewport
           run={run}
           diffDataUrl={diffDataUrl}
           mode={mode}
           zoom={zoom}
+          onZoomChange={(nextZoom) => onChangeZoom(() => Math.round(nextZoom * 100))}
           overlayOpacity={overlayOpacity}
           showBoxes={showBoxes}
           showDiffInSideBySide={showDiffInSideBySide}
@@ -355,17 +360,21 @@ export function CompareWorkspace({
           onCancelCaptureJob={onCancelCaptureJob}
           syncScroll={syncScroll}
           fullPageCompact={fullPageCompact}
+          focusMode={focusMode}
+          onToggleFocusMode={onToggleFocusMode}
         />
-        <InspectorRail
-          run={run}
-          selectedRegionId={selectedRegionId}
-          onSelectRegion={onSelectRegion}
-          onMaskRegion={onMaskRegion}
-          onRemoveMask={onRemoveMask}
-          antialiasedPixels={antialiasedPixels}
-          ignoredPixels={ignoredPixels}
-          durationMs={durationMs}
-        />
+        {!focusMode && (
+          <InspectorRail
+            run={run}
+            selectedRegionId={selectedRegionId}
+            onSelectRegion={onSelectRegion}
+            onMaskRegion={onMaskRegion}
+            onRemoveMask={onRemoveMask}
+            antialiasedPixels={antialiasedPixels}
+            ignoredPixels={ignoredPixels}
+            durationMs={durationMs}
+          />
+        )}
       </main>
 
       <Dialog open={shortcutsOpen} onOpenChange={setShortcutsOpen}>

@@ -40,6 +40,7 @@ import { XRayAiPanel } from './XRayAiPanel';
 import { XRayBoxModel } from './XRayBoxModel';
 import { XRayDomTree } from './XRayDomTree';
 import { XRayOverlay } from './XRayOverlay';
+import { InfiniteCanvas } from '../InfiniteCanvas';
 import { compareXRaySnapshots, type XRayDiffReport } from '@/src/utils/xrayDiff';
 import {
   buildCombinedSnippet,
@@ -83,6 +84,8 @@ type CompareInspectorTab =
 
 interface XRayComparePanelProps {
   siteCaptureAvailable: boolean;
+  focusMode?: boolean;
+  onToggleFocusMode?: () => void;
 }
 
 interface LiveSlot {
@@ -135,7 +138,11 @@ function closeLiveSessionBeacon(sessionId: string | null | undefined) {
   }).catch(() => {});
 }
 
-export function XRayComparePanel({ siteCaptureAvailable }: XRayComparePanelProps) {
+export function XRayComparePanel({
+  siteCaptureAvailable,
+  focusMode = false,
+  onToggleFocusMode,
+}: XRayComparePanelProps) {
   const [sourceMode, setSourceMode] = useState<CompareSourceMode>('site-vs-site');
   const [viewportId, setViewportId] = useState('1280');
   const [stage, setStage] = useState<CompareStage>('idle');
@@ -1474,8 +1481,30 @@ export function XRayComparePanel({ siteCaptureAvailable }: XRayComparePanelProps
             </div>
           )}
 
-          {/* Canvas */}
-          <div ref={canvasRef} className="flex-1 min-h-0 overflow-auto p-3 sm:p-5">
+          {/* Canvas — Figma-like infinite pan/zoom workbench */}
+          <InfiniteCanvas
+            viewportRef={canvasRef}
+            applyCssScale={false}
+            autoFit={false}
+            zoom={zoom}
+            onZoomChange={(nextZoom) => {
+              setAutoFit(false);
+              setZoom(nextZoom);
+            }}
+            onFitRequest={() => {
+              setAutoFit(true);
+              const el = canvasRef.current;
+              if (el) {
+                const widthRef = isLiveMode ? activePreset.width : diffWidth;
+                const effectiveMode: ComparisonMode = isLiveMode ? 'side-by-side' : viewMode;
+                setZoom(computeFitZoom(el.clientWidth, widthRef, effectiveMode));
+              }
+            }}
+            focusMode={focusMode}
+            onToggleFocusMode={onToggleFocusMode}
+            minHeightClass="min-h-[340px]"
+            contentClassName="p-3 sm:p-5 pb-20"
+          >
             {stage === 'loading-live' ? (
               <div className="flex h-full min-h-[280px] flex-col items-center justify-center gap-3">
                 <Loader2 className="size-6 animate-spin text-primary" />
@@ -1718,10 +1747,11 @@ export function XRayComparePanel({ siteCaptureAvailable }: XRayComparePanelProps
                 </div>
               </div>
             )}
-          </div>
+          </InfiniteCanvas>
         </div>
 
         {/* Right Inspector Rail — strictly bounded & independently scrollable */}
+        {!focusMode && (
         <aside className="flex flex-col border-t lg:border-t-0 lg:border-l border-border bg-card shrink-0 min-h-[340px] lg:min-h-0 lg:h-full max-h-[60vh] lg:max-h-none w-full lg:w-[440px] overflow-hidden">
           <div className="flex items-center border-b border-border shrink-0">
             <div className="flex flex-1 min-w-0 items-center overflow-x-auto px-1.5 pt-1 gap-0.5">
@@ -1768,6 +1798,7 @@ export function XRayComparePanel({ siteCaptureAvailable }: XRayComparePanelProps
             </div>
           )}
         </aside>
+        )}
       </div>
     </div>
   );

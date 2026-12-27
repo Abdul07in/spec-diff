@@ -20,6 +20,7 @@ import { Card } from '@/src/components/ui/card';
 import { Progress } from '@/src/components/ui/progress';
 import { Tabs, TabsList, TabsTrigger } from '@/src/components/ui/tabs';
 import { cn } from '@/src/lib/utils';
+import { InfiniteCanvas } from './InfiniteCanvas';
 import type {
   CaptureJob,
   ComparisonMode,
@@ -50,6 +51,9 @@ interface ComparisonViewportProps {
   onCancelCaptureJob?: (jobId: string) => void;
   syncScroll?: boolean;
   fullPageCompact?: boolean;
+  onZoomChange?: (zoom: number) => void;
+  focusMode?: boolean;
+  onToggleFocusMode?: () => void;
 }
 
 function severityStroke(sev: DiffRegion['severity']): string {
@@ -80,6 +84,9 @@ export function ComparisonViewport({
   onCancelCaptureJob,
   syncScroll = true,
   fullPageCompact = true,
+  onZoomChange,
+  focusMode = false,
+  onToggleFocusMode,
 }: ComparisonViewportProps) {
   const [sliderPos, setSliderPos] = useState(50);
   const [draggingSlider, setDraggingSlider] = useState(false);
@@ -499,7 +506,16 @@ export function ComparisonViewport({
       : Math.round(Math.min(run.width, 1180) * (zoom / 100));
 
   return (
-    <div className="drafting-grid flex-1 overflow-auto p-4 sm:p-6">
+    <InfiniteCanvas
+      fitKey={`${run.id}-${mode}-${showDiffInSideBySide}`}
+      zoom={zoom / 100}
+      onZoomChange={onZoomChange}
+      focusMode={focusMode}
+      onToggleFocusMode={onToggleFocusMode}
+      fitPadding={32}
+      minHeightClass="min-h-[460px]"
+      contentClassName="p-6 sm:p-10 pb-20"
+    >
       {jobRunning && activeJob && (
         <Card className="mb-4 p-4 gap-3 bg-card border-primary/30 shadow-xs" data-testid="viewport-capture-progress">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -557,8 +573,8 @@ export function ComparisonViewport({
 
       {mode === 'side-by-side' && (
         <div
-          className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start mx-auto"
-          style={{ maxWidth: zoom > 100 ? `${Math.round(1400 * (zoom / 100))}px` : '100%' }}
+          className="grid grid-cols-1 md:grid-cols-2 gap-5 items-start mx-auto"
+          style={{ width: `${Math.min(Math.max(run.width * 1.15, 920), 1600)}px` }}
         >
           <Card className="gap-0 overflow-hidden">
             <figure>
@@ -836,6 +852,6 @@ export function ComparisonViewport({
           </div>
         </div>
       )}
-    </div>
+    </InfiniteCanvas>
   );
 }

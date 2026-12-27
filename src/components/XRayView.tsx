@@ -45,6 +45,7 @@ import { XRayBoxModel } from './xray/XRayBoxModel';
 import { XRayComparePanel } from './xray/XRayComparePanel';
 import { XRayDomTree } from './xray/XRayDomTree';
 import { XRayOverlay } from './xray/XRayOverlay';
+import { InfiniteCanvas } from './InfiniteCanvas';
 import { extractDomSnapshotInPage } from '@/src/utils/xrayDomExtractor';
 import {
   buildCombinedSnippet,
@@ -74,6 +75,8 @@ import type {
 
 interface XRayViewProps {
   siteCaptureAvailable: boolean;
+  focusMode?: boolean;
+  onToggleFocusMode?: () => void;
 }
 
 const VIEWPORT_PRESETS = [
@@ -119,7 +122,11 @@ const FORWARD_KEYS = new Set([
   ' ',
 ]);
 
-export function XRayView({ siteCaptureAvailable }: XRayViewProps) {
+export function XRayView({
+  siteCaptureAvailable,
+  focusMode = false,
+  onToggleFocusMode,
+}: XRayViewProps) {
   const [workspaceMode, setWorkspaceMode] = useState<'single' | 'compare'>('single');
   const [urlInput, setUrlInput] = useState('https://example.com');
   const [viewportId, setViewportId] = useState('1280');
@@ -1360,7 +1367,11 @@ export function XRayView({ siteCaptureAvailable }: XRayViewProps) {
       </div>
 
       {workspaceMode === 'compare' ? (
-        <XRayComparePanel siteCaptureAvailable={siteCaptureAvailable} />
+        <XRayComparePanel
+          siteCaptureAvailable={siteCaptureAvailable}
+          focusMode={focusMode}
+          onToggleFocusMode={onToggleFocusMode}
+        />
       ) : (
       /* Main split workspace: live browser canvas + resizable inspector rail */
       <div className="flex flex-1 min-h-0 flex-col lg:flex-row">
@@ -1466,8 +1477,21 @@ export function XRayView({ siteCaptureAvailable }: XRayViewProps) {
             </div>
           )}
 
-          {/* Canvas area */}
-          <div ref={canvasRef} className="flex-1 min-h-0 overflow-auto p-3 sm:p-5">
+          {/* Canvas area — Figma-like infinite pan/zoom workbench */}
+          <InfiniteCanvas
+            viewportRef={canvasRef}
+            applyCssScale={false}
+            autoFit={false}
+            zoom={zoom}
+            onZoomChange={setZoom}
+            onFitRequest={() => fitZoomForSize(surfaceWidth)}
+            enableKeyboardShortcuts={!(mode === 'browse' && liveSessionId)}
+            allowWheelPan={!(mode === 'browse' && liveSessionId)}
+            focusMode={focusMode}
+            onToggleFocusMode={onToggleFocusMode}
+            minHeightClass="min-h-[340px]"
+            contentClassName="p-3 sm:p-5 pb-20"
+          >
             {loading ? (
               <div className="flex h-full min-h-[280px] flex-col items-center justify-center gap-3 text-muted-foreground">
                 <Loader2 className="size-6 animate-spin text-primary" />
@@ -1665,11 +1689,11 @@ export function XRayView({ siteCaptureAvailable }: XRayViewProps) {
                 )}
               </div>
             )}
-          </div>
+          </InfiniteCanvas>
         </div>
 
         {/* Desktop resize handle */}
-        {panelOpen && (
+        {panelOpen && !focusMode && (
           <div
             onMouseDown={handleStartResize}
             role="separator"
@@ -1680,7 +1704,7 @@ export function XRayView({ siteCaptureAvailable }: XRayViewProps) {
         )}
 
         {/* Right: Resizable & Collapsible 7-tab Inspector Rail */}
-        {panelOpen && (
+        {panelOpen && !focusMode && (
           <aside
             className="flex flex-col border-t lg:border-t-0 lg:border-l border-border bg-card shrink-0 min-h-[340px] lg:min-h-0 max-h-[60vh] lg:max-h-none w-full lg:w-[var(--xray-panel-w)]"
             style={{ ['--xray-panel-w' as string]: `${panelWidth}px` }}

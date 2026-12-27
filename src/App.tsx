@@ -11,7 +11,9 @@ import {
   Globe,
   ImageUp,
   Loader2,
+  Maximize2,
   Menu,
+  Minimize2,
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
@@ -227,6 +229,7 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
   const [activeTab, setActiveTab] = useState<ActiveTab>(initialTab);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [hasInteracted, setHasInteracted] = useState(false);
 
@@ -1416,6 +1419,15 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
         setSearchOpen(true);
         return;
       }
+      if (e.key === '\\') {
+        e.preventDefault();
+        setFocusMode((v) => !v);
+        return;
+      }
+      if (e.key === 'Escape' && focusMode) {
+        setFocusMode(false);
+        return;
+      }
       if (activeTab !== 'compare' || !activeRun) return;
       if (e.key === '1') setMode('side-by-side');
       else if (e.key === '2') setMode('slider');
@@ -1442,40 +1454,46 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
     setModalOpen(true);
   };
 
+  const isFullHeightWorkspace =
+    activeTab === 'xray' || (activeTab === 'compare' && Boolean(activeRun));
+
   return (
     <div
       className={
-        activeTab === 'xray'
+        isFullHeightWorkspace
           ? 'min-h-screen flex bg-background text-foreground lg:h-screen lg:overflow-hidden'
           : 'min-h-screen flex bg-background text-foreground'
       }
     >
-      <Sidebar
-        activeTab={activeTab}
-        onSelectTab={handleSelectTab}
-        runs={runs}
-        activeRunId={activeRun?.id ?? ''}
-        activeJobsByRunId={activeJobsByRunId}
-        onSelectRun={handleSelectRun}
-        onOpenNewModal={() => openModalWithMode('hosted-vs-hosted')}
-        onOpenSearch={() => {
-          setHasInteracted(true);
-          setSearchOpen(true);
-        }}
-        mobileOpen={mobileNavOpen}
-        onCloseMobile={() => setMobileNavOpen(false)}
-        collapsed={sidebarCollapsed}
-        onToggleCollapse={toggleSidebarCollapsed}
-      />
+      {!focusMode && (
+        <Sidebar
+          activeTab={activeTab}
+          onSelectTab={handleSelectTab}
+          runs={runs}
+          activeRunId={activeRun?.id ?? ''}
+          activeJobsByRunId={activeJobsByRunId}
+          onSelectRun={handleSelectRun}
+          onOpenNewModal={() => openModalWithMode('hosted-vs-hosted')}
+          onOpenSearch={() => {
+            setHasInteracted(true);
+            setSearchOpen(true);
+          }}
+          mobileOpen={mobileNavOpen}
+          onCloseMobile={() => setMobileNavOpen(false)}
+          collapsed={sidebarCollapsed}
+          onToggleCollapse={toggleSidebarCollapsed}
+        />
+      )}
 
       <div
         className={
-          activeTab === 'xray'
+          isFullHeightWorkspace
             ? 'flex-1 min-w-0 min-h-0 flex flex-col lg:h-full lg:overflow-hidden'
             : 'flex-1 min-w-0 flex flex-col'
         }
       >
-        {/* Top header bar */}
+        {/* Top header bar (hidden in full-screen Focus mode for maximum canvas room) */}
+        {!focusMode && (
         <header className="h-14 sticky top-0 z-30 bg-card border-b border-border px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4 no-print shrink-0">
           <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
             <Button
@@ -1617,6 +1635,18 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
             >
               <Search className="size-4" aria-hidden="true" />
             </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => setFocusMode((v) => !v)}
+              aria-label="Expand workspace focus mode"
+              title="Focus canvas (\\)"
+              data-testid="header-focus-button"
+              className="hidden sm:inline-flex text-muted-foreground hover:text-foreground shrink-0"
+            >
+              <Maximize2 className="size-4" aria-hidden="true" />
+            </Button>
             <PWAInstallButton variant="header" localTargetsEnabled={localTargetsEnabled} />
             <Button
               type="button"
@@ -1647,9 +1677,23 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
             </Button>
           </div>
         </header>
+        )}
+
+        {/* Floating Exit Focus button when in non-canvas views or quick exit */}
+        {focusMode && (activeTab !== 'compare' || !activeRun) && activeTab !== 'xray' && (
+          <button
+            type="button"
+            onClick={() => setFocusMode(false)}
+            data-testid="exit-focus-pill"
+            className="fixed top-3 right-4 z-40 inline-flex items-center gap-1.5 rounded-lg border border-border bg-card/95 px-3 py-1.5 text-xs font-medium text-foreground shadow-md backdrop-blur-sm hover:bg-muted transition-colors cursor-pointer no-print"
+          >
+            <Minimize2 className="size-3.5" aria-hidden="true" />
+            <span>Exit Focus</span>
+          </button>
+        )}
 
         {/* Contextual sub-navigation uniting Visual Diff, Report, and Test Script for the active run */}
-        {activeRun && (activeTab === 'compare' || activeTab === 'report' || activeTab === 'scripts') && (
+        {!focusMode && activeRun && (activeTab === 'compare' || activeTab === 'report' || activeTab === 'scripts') && (
           <div
             role="tablist"
             aria-label="Active comparison views"
@@ -1718,8 +1762,18 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
             />
           </main>
         ) : activeTab === 'xray' ? (
-          <main className="flex-1 min-h-0 flex flex-col lg:h-[calc(100vh-3.5rem)] lg:overflow-hidden">
-            <XRayView siteCaptureAvailable={siteCaptureAvailable} />
+          <main
+            className={
+              focusMode
+                ? 'flex-1 min-h-0 flex flex-col lg:h-screen lg:overflow-hidden'
+                : 'flex-1 min-h-0 flex flex-col lg:h-[calc(100vh-3.5rem)] lg:overflow-hidden'
+            }
+          >
+            <XRayView
+              siteCaptureAvailable={siteCaptureAvailable}
+              focusMode={focusMode}
+              onToggleFocusMode={() => setFocusMode((v) => !v)}
+            />
           </main>
         ) : activeTab === 'history' ? (
           <main className="flex-1 overflow-y-auto">
@@ -1821,6 +1875,8 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
             onCaptureLiveRun={handleCaptureLiveRun}
             activeJob={activeJobsByRunId[activeRun.id]}
             onCancelCaptureJob={handleCancelCaptureJob}
+            focusMode={focusMode}
+            onToggleFocusMode={() => setFocusMode((v) => !v)}
           />
         ) : activeTab === 'report' ? (
           <main className="flex-1 overflow-y-auto">
