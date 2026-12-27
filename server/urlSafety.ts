@@ -1,9 +1,51 @@
 import dns from 'node:dns/promises';
 import net from 'node:net';
 
+export const LOCAL_TARGETS_DISABLED_MESSAGE =
+  'Localhost testing is disabled on this server. Run SpecDiff locally with "npm run local" (or set ALLOW_LOCAL_TARGETS=true) to inspect apps on local ports.';
+
+export function isLocalTargetsEnabled(): boolean {
+  return process.env['ALLOW_LOCAL_TARGETS']?.trim().toLowerCase() === 'true';
+}
+
+export function normalizeHostname(hostname: string): string {
+  const lower = hostname.trim().toLowerCase().replace(/\.$/, '');
+  if (lower.startsWith('[') && lower.endsWith(']')) {
+    return lower.slice(1, -1);
+  }
+  return lower;
+}
+
+export function isLoopbackIp(ip: string): boolean {
+  const clean = normalizeHostname(ip);
+  if (net.isIPv4(clean)) {
+    const parts = clean.split('.').map(Number);
+    return parts.length === 4 && parts[0] === 127;
+  }
+
+  if (net.isIPv6(clean)) {
+    if (clean === '::1' || clean === '0:0:0:0:0:0:0:1') return true;
+    if (clean.startsWith('::ffff:')) {
+      const mapped = clean.slice(7);
+      if (net.isIPv4(mapped)) return isLoopbackIp(mapped);
+    }
+    return false;
+  }
+
+  return false;
+}
+
+export function isLoopbackHost(hostname: string): boolean {
+  const clean = normalizeHostname(hostname);
+  if (clean === 'localhost' || clean.endsWith('.localhost')) return true;
+  if (net.isIP(clean)) return isLoopbackIp(clean);
+  return false;
+}
+
 export function isPrivateOrReservedIp(ip: string): boolean {
-  if (net.isIPv4(ip)) {
-    const parts = ip.split('.').map(Number);
+  const clean = normalizeHostname(ip);
+  if (net.isIPv4(clean)) {
+    const parts = clean.split('.').map(Number);
     if (parts.length !== 4) return true;
     const [a, b] = parts;
     if (a === 0 || a === 10 || a === 127) return true;
@@ -15,14 +57,15 @@ export function isPrivateOrReservedIp(ip: string): boolean {
     return false;
   }
 
-  if (net.isIPv6(ip)) {
-    const lower = ip.toLowerCase();
-    if (lower === '::' || lower === '::1') return true;
-    if (lower.startsWith('fc') || lower.startsWith('fd')) return true;
-    if (lower.startsWith('fe80:')) return true;
-    if (lower.startsWith('ff')) return true;
-    if (lower.startsWith('::ffff:')) {
-      const mapped = lower.slice(7);
+  if (net.isIPv6(clean)) {
+    if (clean === '::' || clean === '::1' || clean === '0:0:0:0:0:0:0:0' || clean === '0:0:0:0:0:0:0:1') {
+      return true;
+    }
+    if (clean.startsWith('fc') || clean.startsWith('fd')) return true;
+    if (clean.startsWith('fe80:')) return true;
+    if (clean.startsWith('ff')) return true;
+    if (clean.startsWith('::ffff:')) {
+      const mapped = clean.slice(7);
       if (net.isIPv4(mapped)) return isPrivateOrReservedIp(mapped);
     }
     return false;
@@ -36,13 +79,38 @@ export async function assertSafeExternalUrl(rawUrl: string): Promise<URL> {
   if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
     throw new Error('Only http:// and https:// URLs are allowed.');
   }
-  const hostname = parsed.hostname.toLowerCase();
-  if (
-    hostname === 'localhost' ||
-    hostname.endsWith('.local') ||
-    hostname.endsWith('.internal')
-  ) {
-    throw new Error('Local and internal network addresses cannot be checked.');
+  const hostname = normalizeHostname(parsed.hostname);
+
+  if (isLoopbackHost(hostname)) {
+    if (!isLocalTargetsEnabled()) {
+      throw new Error(LOCAL_TARGETS_DISABLED_MESSAGE);
+    }
+    if (net.isIP(hostname)) {
+      if (!isLoopbackIp(hostname)) {
+        throw new Error('Only loopback local addresses are allowed.');
+      }
+      return parsed;
+    }
+    // Verify DNS resolution for localhost / *.localhost cannot steer to metadata or private LAN IPs
+    try {
+      const records = await dns.lookup(hostname, { all: true });
+      if (records.length > 0 && records.some((rec) => !isLoopbackIp(rec.address))) {
+        throw new Error('Local hostname resolves outside the loopback range.');
+      }
+    } catch (err) {
+      if (err instanceof Error && err.message.includes('loopback range')) {
+        throw err;
+      }
+      // Some OS setups resolve *.localhost inside the browser without /etc/hosts entries
+      if (hostname !== 'localhost' && !hostname.endsWith('.localhost')) {
+        throw new Error('Hostname could not be resolved.');
+      }
+    }
+    return parsed;
+  }
+
+  if (hostname.endsWith('.local') || hostname.endsWith('.internal')) {
+    throw new Error('Internal network addresses cannot be checked.');
   }
   if (net.isIP(hostname)) {
     if (isPrivateOrReservedIp(hostname)) {

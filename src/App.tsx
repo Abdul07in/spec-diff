@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/src/components/ui/button';
 import { useTheme } from './components/ThemeProvider';
+import { PWAInstallButton } from './components/PWAInstallButton';
 import { Sidebar, type ActiveTab } from './components/Sidebar';
 import type { EditRunPayload } from './components/EditRunModal';
 import type {
@@ -212,9 +213,9 @@ const LAUNCHER_CARDS: {
   },
 ];
 
-export default function App() {
+export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab } = {}) {
   const { resolvedTheme, toggleTheme } = useTheme();
-  const [activeTab, setActiveTab] = useState<ActiveTab>('compare');
+  const [activeTab, setActiveTab] = useState<ActiveTab>(initialTab);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [hasInteracted, setHasInteracted] = useState(false);
@@ -245,6 +246,7 @@ export default function App() {
   const [hydrated, setHydrated] = useState(false);
   const [computing, setComputing] = useState(false);
   const [siteCaptureAvailable, setSiteCaptureAvailable] = useState(false);
+  const [localTargetsEnabled, setLocalTargetsEnabled] = useState(false);
   const [captureJobs, setCaptureJobs] = useState<CaptureJob[]>([]);
   const [jobsTrayExpanded, setJobsTrayExpanded] = useState(true);
 
@@ -309,8 +311,14 @@ export default function App() {
     void refreshFigmaStatus();
     fetch('/api/config')
       .then((r) => r.json())
-      .then((d) => setSiteCaptureAvailable(Boolean(d.siteCaptureAvailable)))
-      .catch(() => setSiteCaptureAvailable(false));
+      .then((d) => {
+        setSiteCaptureAvailable(Boolean(d.siteCaptureAvailable));
+        setLocalTargetsEnabled(Boolean(d.localTargetsEnabled));
+      })
+      .catch(() => {
+        setSiteCaptureAvailable(false);
+        setLocalTargetsEnabled(false);
+      });
   }, [refreshFigmaStatus]);
 
   const pixelCacheRef = useRef<Map<string, PixelCacheEntry>>(new Map());
@@ -1572,6 +1580,7 @@ export default function App() {
                 </Button>
               </>
             )}
+            <PWAInstallButton variant="header" localTargetsEnabled={localTargetsEnabled} />
             <Button
               type="button"
               variant="ghost"
@@ -1609,6 +1618,8 @@ export default function App() {
               onRefreshFigmaStatus={refreshFigmaStatus}
               diffOptions={diffOptions}
               onChangeDiffOptions={setDiffOptions}
+              siteCaptureAvailable={siteCaptureAvailable}
+              localTargetsEnabled={localTargetsEnabled}
             />
           </main>
         ) : activeTab === 'flows' ? (

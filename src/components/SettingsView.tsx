@@ -6,6 +6,7 @@ import {
   Copy,
   ExternalLink,
   Frame,
+  Laptop,
   Link2,
   Loader2,
   LogOut,
@@ -14,6 +15,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Sun,
+  Terminal,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Alert, AlertDescription, AlertTitle } from '@/src/components/ui/alert';
@@ -36,6 +38,7 @@ import { Switch } from '@/src/components/ui/switch';
 import { cn } from '@/src/lib/utils';
 import { isTrustedOAuthOrigin } from '../lib/oauthOrigin';
 import { useTheme, type ThemeMode } from './ThemeProvider';
+import { PWAInstallButton } from './PWAInstallButton';
 import type { DiffOptions, FigmaAuthStatus } from '../types/diff';
 
 interface SettingsViewProps {
@@ -43,19 +46,45 @@ interface SettingsViewProps {
   onRefreshFigmaStatus: () => Promise<void>;
   diffOptions: DiffOptions;
   onChangeDiffOptions: (updater: (prev: DiffOptions) => DiffOptions) => void;
+  siteCaptureAvailable?: boolean;
+  localTargetsEnabled?: boolean;
 }
+
+type LocalOsTab = 'recommended' | 'unix' | 'windows';
+
+const LOCAL_COMMANDS: Record<LocalOsTab, { label: string; command: string; note: string }> = {
+  recommended: {
+    label: 'All OS',
+    command: 'npm run local',
+    note: 'Works identically on Linux, macOS, and Windows. Automatically enables localhost port testing.',
+  },
+  unix: {
+    label: 'macOS & Linux',
+    command: 'ALLOW_LOCAL_TARGETS=true npm run dev',
+    note: 'Starts the dev server directly with loopback testing enabled for this terminal session.',
+  },
+  windows: {
+    label: 'Windows',
+    command: '$env:ALLOW_LOCAL_TARGETS="true"; npm run dev',
+    note: 'Run in PowerShell to start SpecDiff with localhost port testing enabled.',
+  },
+};
 
 export function SettingsView({
   figmaStatus,
   onRefreshFigmaStatus,
   diffOptions,
   onChangeDiffOptions,
+  siteCaptureAvailable = false,
+  localTargetsEnabled = false,
 }: SettingsViewProps) {
   const { theme, resolvedTheme, setTheme } = useTheme();
   const [connecting, setConnecting] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [copiedCallback, setCopiedCallback] = useState(false);
+  const [osTab, setOsTab] = useState<LocalOsTab>('recommended');
+  const [copiedLocalCmd, setCopiedLocalCmd] = useState(false);
 
   const popupRef = useRef<Window | null>(null);
   const pollTimerRef = useRef<number | null>(null);
@@ -164,6 +193,17 @@ export function SettingsView({
       setTimeout(() => setCopiedCallback(false), 1800);
     } catch {
       setCopiedCallback(false);
+    }
+  };
+
+  const handleCopyLocalCmd = async () => {
+    try {
+      await navigator.clipboard.writeText(LOCAL_COMMANDS[osTab].command);
+      setCopiedLocalCmd(true);
+      toast.success('Command copied');
+      setTimeout(() => setCopiedLocalCmd(false), 1800);
+    } catch {
+      setCopiedLocalCmd(false);
     }
   };
 
@@ -535,6 +575,125 @@ export function SettingsView({
                 />
               </div>
             </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Desktop App & Local Dev Card */}
+      <Card className="gap-0 overflow-hidden shadow-xs" data-testid="desktop-local-dev-card">
+        <CardHeader className="border-b border-border pb-4 gap-3">
+          <div className="flex items-start gap-3 min-w-0 col-span-2 sm:col-span-1">
+            <div className="size-9 rounded-md bg-muted border border-border flex items-center justify-center shrink-0">
+              <Laptop className="size-4 text-foreground" aria-hidden="true" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <CardTitle className="text-[15px]">Desktop App &amp; Local Dev</CardTitle>
+              <CardDescription className="text-xs mt-1">
+                Install SpecDiff as a standalone app and test local servers across Linux, macOS, and Windows.
+              </CardDescription>
+            </div>
+          </div>
+          <CardAction className="shrink-0">
+            <PWAInstallButton variant="card" localTargetsEnabled={localTargetsEnabled} />
+          </CardAction>
+        </CardHeader>
+
+        <CardContent className="pt-5 space-y-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="rounded-lg border border-border bg-muted/35 p-3.5 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-foreground">Local Port Testing</span>
+                <Badge
+                  variant={localTargetsEnabled ? 'success' : 'secondary'}
+                  data-testid="local-targets-status"
+                >
+                  {localTargetsEnabled ? 'Enabled' : 'Hosted mode'}
+                </Badge>
+              </div>
+              <p className="text-[11px] text-muted-foreground leading-relaxed">
+                {localTargetsEnabled
+                  ? 'Loopback targets (localhost, 127.0.0.1, [::1]) are ready for capture and X-Ray inspection.'
+                  : 'Disabled on hosted previews. Run SpecDiff locally to test apps running on your ports.'}
+              </p>
+            </div>
+
+            <div className="rounded-lg border border-border bg-muted/35 p-3.5 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-foreground">Headless Browser</span>
+                <Badge variant={siteCaptureAvailable ? 'success' : 'secondary'}>
+                  {siteCaptureAvailable ? 'Detected' : 'Not found'}
+                </Badge>
+              </div>
+              <p className="text-[11px] text-muted-foreground leading-relaxed">
+                {siteCaptureAvailable
+                  ? 'Chrome/Chromium engine is ready for screenshots, automated flows, and Browser X-Ray.'
+                  : 'Install Chrome, Edge, Brave, or Chromium — or set CHROME_PATH in your environment.'}
+              </p>
+            </div>
+          </div>
+
+          <Separator />
+
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                <Terminal className="size-3.5 text-primary" aria-hidden="true" />
+                Launch locally to test your ports
+              </div>
+              <div
+                className="inline-flex rounded-md border border-border bg-muted/50 p-0.5"
+                role="tablist"
+                aria-label="Operating system command"
+              >
+                {(Object.keys(LOCAL_COMMANDS) as LocalOsTab[]).map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    role="tab"
+                    aria-selected={osTab === key}
+                    onClick={() => {
+                      setOsTab(key);
+                      setCopiedLocalCmd(false);
+                    }}
+                    className={cn(
+                      'px-2.5 py-1 text-[11px] font-medium rounded-sm transition-colors cursor-pointer',
+                      osTab === key
+                        ? 'bg-background text-foreground shadow-xs'
+                        : 'text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    {LOCAL_COMMANDS[key].label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <code className="flex-1 min-w-0 overflow-x-auto whitespace-nowrap rounded-md border border-border bg-muted/50 px-3 py-2 font-mono text-xs text-foreground">
+                {LOCAL_COMMANDS[osTab].command}
+              </code>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleCopyLocalCmd}
+                className="shrink-0"
+              >
+                {copiedLocalCmd ? (
+                  <Check className="size-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+                ) : (
+                  <Copy className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                )}
+                {copiedLocalCmd ? 'Copied' : 'Copy'}
+              </Button>
+            </div>
+
+            <p className="text-[11px] text-muted-foreground leading-relaxed">
+              {LOCAL_COMMANDS[osTab].note} Once running, compare or inspect URLs such as{' '}
+              <code className="font-mono text-foreground">http://localhost:5173</code>,{' '}
+              <code className="font-mono text-foreground">http://localhost:3001</code>, or{' '}
+              <code className="font-mono text-foreground">http://127.0.0.1:8080</code>.
+            </p>
           </div>
         </CardContent>
       </Card>

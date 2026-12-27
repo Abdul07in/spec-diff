@@ -12,12 +12,53 @@ import {
 import type { AuthConfig, FlowRunResult, FlowStep } from '@/src/types/diff';
 import type { XRaySnapshot } from '@/src/types/xray';
 
-const CANDIDATE_BINARIES = [
-  '/ms-playwright/chrome-headless-shell-linux64/chrome-headless-shell',
-  '/usr/bin/chromium',
-  '/usr/bin/chromium-browser',
-  '/usr/bin/google-chrome',
-];
+export function getCandidateBrowserBinaries(
+  platform: NodeJS.Platform = process.platform,
+  env: NodeJS.ProcessEnv = process.env,
+): string[] {
+  const candidates: string[] = [];
+
+  const envOverride = env['CHROME_PATH']?.trim() || env['BROWSER_PATH']?.trim();
+  if (envOverride) {
+    candidates.push(envOverride);
+  }
+
+  if (platform === 'darwin') {
+    const home = env['HOME']?.trim() || os.homedir();
+    candidates.push(
+      '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+      '/Applications/Chromium.app/Contents/MacOS/Chromium',
+      '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+      '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser',
+      path.join(home, 'Applications/Google Chrome.app/Contents/MacOS/Google Chrome'),
+    );
+  } else if (platform === 'win32') {
+    const roots = [env['PROGRAMFILES'], env['PROGRAMFILES(X86)'], env['LOCALAPPDATA']].filter(
+      (v): v is string => Boolean(v && v.trim()),
+    );
+    for (const root of roots) {
+      candidates.push(
+        path.win32.join(root, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+        path.win32.join(root, 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
+        path.win32.join(root, 'BraveSoftware', 'Brave-Browser', 'Application', 'brave.exe'),
+        path.win32.join(root, 'Chromium', 'Application', 'chrome.exe'),
+      );
+    }
+  } else {
+    candidates.push(
+      '/ms-playwright/chrome-headless-shell-linux64/chrome-headless-shell',
+      '/usr/bin/chromium',
+      '/usr/bin/chromium-browser',
+      '/usr/bin/google-chrome',
+      '/usr/bin/google-chrome-stable',
+      '/snap/bin/chromium',
+      '/usr/bin/microsoft-edge',
+      '/usr/bin/brave-browser',
+    );
+  }
+
+  return candidates;
+}
 
 const MAX_CONCURRENT_CAPTURES = 2;
 const MAX_CAPTURE_BYTES = 8 * 1024 * 1024;
@@ -26,7 +67,7 @@ const CAPTURE_TIMEOUT_MS = 22_000;
 let activeCaptures = 0;
 
 export function findHeadlessBrowserBinary(): string | null {
-  for (const candidate of CANDIDATE_BINARIES) {
+  for (const candidate of getCandidateBrowserBinaries()) {
     if (existsSync(/*turbopackIgnore: true*/ candidate)) {
       return candidate;
     }
