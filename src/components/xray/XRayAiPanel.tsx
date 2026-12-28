@@ -17,6 +17,8 @@ import { Alert, AlertDescription } from '@/src/components/ui/alert';
 import { Badge } from '@/src/components/ui/badge';
 import { Button } from '@/src/components/ui/button';
 import { Input } from '@/src/components/ui/input';
+import { apiPost } from '@/src/lib/apiClient';
+import { xrayAiResponseSchema } from '@/src/schemas';
 import type { XRayAiAction, XRayNode } from '@/src/types/xray';
 
 interface XRayAiPanelProps {
@@ -87,23 +89,13 @@ export function XRayAiPanel({
     setActiveAction(action);
     setError('');
     try {
-      const res = await fetch('/api/xray/ai', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action,
-          pageUrl,
-          elementContext: elementContextJson,
-          prompt: action === 'custom' ? customText?.trim() : undefined,
-        }),
+      const data = await apiPost('/api/xray/ai', xrayAiResponseSchema, {
+        action,
+        pageUrl,
+        elementContext: elementContextJson,
+        prompt: action === 'custom' ? customText?.trim() : undefined,
       });
-      const data = (await res.json()) as {
-        ok?: boolean;
-        text?: string;
-        model?: string;
-        error?: string;
-      };
-      if (!res.ok || !data.ok || !data.text) {
+      if (!data.ok || !data.text) {
         throw new Error(data.error || 'AI inspection request failed.');
       }
       setResponseText(data.text);

@@ -1,3 +1,9 @@
+import { apiGet, apiPost } from '../lib/apiClient';
+import {
+  parseValidRuns,
+  runsListResponseSchema,
+  storageImportResponseSchema,
+} from '../schemas';
 import type { RegressionRun } from '../types/diff';
 
 const HISTORY_KEY = 'specdiff_regression_history_v2';
@@ -36,9 +42,9 @@ export function loadSavedRuns(): RegressionRun[] {
   try {
     const raw = window.localStorage.getItem(HISTORY_KEY);
     if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(isUserRun);
+    const parsed = JSON.parse(raw) as unknown;
+    // Validate through Zod so corrupted or outdated localStorage records never crash the studio.
+    return parseValidRuns(parsed) as RegressionRun[];
   } catch {
     return [];
   }
@@ -63,7 +69,7 @@ export function saveRuns(runs: RegressionRun[]): void {
 }
 
 /**
- * Loads durable runs from the local SQLite database via API.
+ * Loads durable runs from the local SQLite database via Zod-validated API.
  * Automatically performs a one-time migration of existing localStorage runs
  * so upgrading users never lose comparison history.
  */
@@ -75,15 +81,11 @@ export async function loadRunsFromServer(): Promise<RegressionRun[] | null> {
     if (!alreadyMigrated) {
       const localRuns = loadSavedRuns();
       if (localRuns.length > 0) {
-        const migrateRes = await fetch('/api/storage/import', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            version: 1,
-            runs: localRuns.map(toServerRecord),
-          }),
+        const migrated = await apiPost('/api/storage/import', storageImportResponseSchema, {
+          version: 1,
+          runs: localRuns.map(toServerRecord),
         });
-        if (migrateRes.ok) {
+        if (migrated.ok) {
           window.localStorage.setItem(MIGRATED_FLAG_KEY, '1');
         }
       } else {
@@ -91,11 +93,11 @@ export async function loadRunsFromServer(): Promise<RegressionRun[] | null> {
       }
     }
 
-    const res = await fetch('/api/runs?limit=50', { cache: 'no-store' });
-    if (!res.ok) return null;
-    const data = (await res.json()) as { ok?: boolean; runs?: unknown[] };
-    if (!data.ok || !Array.isArray(data.runs)) return null;
-    return data.runs.filter(isUserRun);
+    const data = await apiGet('/api/runs?limit=50', runsListResponseSchema, {
+      cache: 'no-store',
+    });
+    if (!data.ok) return null;
+    return parseValidRuns(data.runs) as RegressionRun[];
   } catch {
     return null;
   }
@@ -107,13 +109,9 @@ export async function syncRunsToServer(runs: RegressionRun[]): Promise<void> {
   if (userRuns.length === 0) return;
 
   try {
-    await fetch('/api/storage/import', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        version: 1,
-        runs: userRuns.map(toServerRecord),
-      }),
+    await apiPost('/api/storage/import', storageImportResponseSchema, {
+      version: 1,
+      runs: userRuns.map(toServerRecord),
     });
   } catch {
     // Offline fallback cache in localStorage already holds the latest snapshot.
@@ -121,7 +119,12 @@ export async function syncRunsToServer(runs: RegressionRun[]): Promise<void> {
 }
 
 export async function deleteRunFromServer(runId: string): Promise<void> {
-  if (typeof window === 'undefined' || !runId || runId.startsWith('seed-') || runId.startsWith('batch-')) {
+  if (
+    typeof window === 'undefined' ||
+    !runId ||
+    runId.startsWith('seed-') ||
+    runId.startsWith('batch-')
+  ) {
     return;
   }
   try {

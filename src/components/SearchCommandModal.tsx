@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   AlertTriangle,
   ArrowRight,
@@ -73,6 +74,7 @@ export function SearchCommandModal({
   onToggleTheme,
   resolvedTheme,
 }: SearchCommandModalProps) {
+  const router = useRouter();
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -124,7 +126,7 @@ export function SearchCommandModal({
         icon: Home,
         onSelect: () => {
           onClose();
-          window.location.href = '/';
+          router.push('/');
         },
       },
     ];
@@ -134,7 +136,7 @@ export function SearchCommandModal({
       const hay = `${a.label} ${a.hint} ${a.keywords}`.toLowerCase();
       return tokens.every((t) => hay.includes(t));
     });
-  }, [query, resolvedTheme, onClose, onOpenNewComparison, onToggleTheme]);
+  }, [query, resolvedTheme, onClose, onOpenNewComparison, onToggleTheme, router]);
 
   // Flat list of selectable items for arrow-key navigation
   const flatItems = useMemo<FlatAction[]>(() => {

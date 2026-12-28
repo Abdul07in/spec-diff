@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next';
+import { serverEnv } from '@/src/server/env';
 
-const baseUrl = process.env.APP_URL || 'http://localhost:3000';
+const baseUrl = serverEnv.appUrl.replace(/\/$/, '');
 
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
@@ -11,7 +12,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 1,
     },
     {
-      url: `${baseUrl.replace(/\/$/, '')}/studio`,
+      url: `${baseUrl}/studio`,
       lastModified: new Date(),
       changeFrequency: 'weekly',
       priority: 0.9,

@@ -1,7 +1,8 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import {
   Camera,
   Download,
@@ -45,6 +46,9 @@ import {
   syncRunsToServer,
 } from './utils/storage';
 import { mergeRegionAnnotations } from './utils/issueExport';
+import { apiPost } from './lib/apiClient';
+import { buildStudioUrl, siteCaptureResponseSchema } from './schemas';
+import { useStudioStore } from './stores';
 import {
   DEFAULT_DIFF_OPTIONS,
   HIGHLIGHT_COLORS,
@@ -163,29 +167,20 @@ async function captureUrlPng(
   selector?: string,
 ): Promise<CaptureResultMeta> {
   const cleanSelector = selector?.trim() || undefined;
-  const res = await fetch('/api/site/capture', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
+  const data = await apiPost(
+    '/api/site/capture',
+    siteCaptureResponseSchema,
+    {
       url,
       width,
       height,
       fullPage: captureMode === 'full-page',
       auth,
       selector: cleanSelector,
-    }),
-    signal,
-  });
-  const data = (await res.json()) as {
-    ok?: boolean;
-    dataUrl?: string;
-    width?: number;
-    height?: number;
-    bytes?: number;
-    durationMs?: number;
-    error?: string;
-  };
-  if (!res.ok || !data.ok || !data.dataUrl) {
+    },
+    { signal },
+  );
+  if (!data.ok || !data.dataUrl) {
     throw new Error(data.error || `Failed to capture ${url}`);
   }
   return {
@@ -237,14 +232,185 @@ const LAUNCHER_CARDS: {
   },
 ];
 
-export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab } = {}) {
+function syncStudioUrl(
+  tab: ActiveTab,
+  runId: string | null | undefined,
+  historyMode: 'push' | 'replace' = 'replace',
+) {
+  if (typeof window === 'undefined' || window.location.pathname !== '/studio') return;
+  const nextUrl = buildStudioUrl(tab, runId);
+  const currentUrl = `${window.location.pathname}${window.location.search}`;
+  if (nextUrl === currentUrl) return;
+  if (historyMode === 'push') {
+    window.history.pushState(window.history.state, '', nextUrl);
+  } else {
+    window.history.replaceState(window.history.state, '', nextUrl);
+  }
+}
+
+export default function App({
+  initialTab = 'compare',
+  initialRunId,
+}: {
+  initialTab?: ActiveTab;
+  initialRunId?: string;
+} = {}) {
   const { resolvedTheme, toggleTheme } = useTheme();
-  const [activeTab, setActiveTab] = useState<ActiveTab>(initialTab);
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [focusMode, setFocusMode] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [hasInteracted, setHasInteracted] = useState(false);
+  const {
+    activeTab,
+    mobileNavOpen,
+    searchOpen,
+    focusMode,
+    sidebarCollapsed,
+    hasInteracted,
+    runs,
+    activeRunId,
+    hydrated,
+    computing,
+    siteCaptureAvailable,
+    localTargetsEnabled,
+    captureJobs,
+    jobsTrayExpanded,
+    mode,
+    showDiffInSideBySide,
+    showBoxes,
+    drawMaskMode,
+    zoom,
+    overlayOpacity,
+    highlightId,
+    diffOptions,
+    selectedRegionId,
+    diffDataUrl,
+    aaSkipped,
+    ignoredPx,
+    passDurationMs,
+    generatedScript,
+    scriptOptions,
+    modalOpen,
+    editModalOpen,
+    modalInitialMode,
+    xrayTarget,
+    figmaStatus,
+    setActiveTab,
+    setMobileNavOpen,
+    setSearchOpen,
+    setFocusMode,
+    setSidebarCollapsed,
+    toggleSidebarCollapsed,
+    setHasInteracted,
+    setRuns,
+    setActiveRunId,
+    setHydrated,
+    setComputing,
+    setCaptureJobs,
+    setJobsTrayExpanded,
+    setMode,
+    setShowDiffInSideBySide,
+    setShowBoxes,
+    setDrawMaskMode,
+    setZoom,
+    setOverlayOpacity,
+    setHighlightId,
+    setDiffOptions,
+    setSelectedRegionId,
+    setDiffDataUrl,
+    setAaSkipped,
+    setIgnoredPx,
+    setPassDurationMs,
+    setGeneratedScript,
+    setScriptOptions,
+    setModalOpen,
+    setEditModalOpen,
+    setModalInitialMode,
+    setXrayTarget,
+    refreshFigmaStatus,
+    fetchServerConfig,
+  } = useStudioStore(
+    useShallow((s) => ({
+      activeTab: s.activeTab,
+      mobileNavOpen: s.mobileNavOpen,
+      searchOpen: s.searchOpen,
+      focusMode: s.focusMode,
+      sidebarCollapsed: s.sidebarCollapsed,
+      hasInteracted: s.hasInteracted,
+      runs: s.runs,
+      activeRunId: s.activeRunId,
+      hydrated: s.hydrated,
+      computing: s.computing,
+      siteCaptureAvailable: s.siteCaptureAvailable,
+      localTargetsEnabled: s.localTargetsEnabled,
+      captureJobs: s.captureJobs,
+      jobsTrayExpanded: s.jobsTrayExpanded,
+      mode: s.mode,
+      showDiffInSideBySide: s.showDiffInSideBySide,
+      showBoxes: s.showBoxes,
+      drawMaskMode: s.drawMaskMode,
+      zoom: s.zoom,
+      overlayOpacity: s.overlayOpacity,
+      highlightId: s.highlightId,
+      diffOptions: s.diffOptions,
+      selectedRegionId: s.selectedRegionId,
+      diffDataUrl: s.diffDataUrl,
+      aaSkipped: s.aaSkipped,
+      ignoredPx: s.ignoredPx,
+      passDurationMs: s.passDurationMs,
+      generatedScript: s.generatedScript,
+      scriptOptions: s.scriptOptions,
+      modalOpen: s.modalOpen,
+      editModalOpen: s.editModalOpen,
+      modalInitialMode: s.modalInitialMode,
+      xrayTarget: s.xrayTarget,
+      figmaStatus: s.figmaStatus,
+      setActiveTab: s.setActiveTab,
+      setMobileNavOpen: s.setMobileNavOpen,
+      setSearchOpen: s.setSearchOpen,
+      setFocusMode: s.setFocusMode,
+      setSidebarCollapsed: s.setSidebarCollapsed,
+      toggleSidebarCollapsed: s.toggleSidebarCollapsed,
+      setHasInteracted: s.setHasInteracted,
+      setRuns: s.setRuns,
+      setActiveRunId: s.setActiveRunId,
+      setHydrated: s.setHydrated,
+      setComputing: s.setComputing,
+      setCaptureJobs: s.setCaptureJobs,
+      setJobsTrayExpanded: s.setJobsTrayExpanded,
+      setMode: s.setMode,
+      setShowDiffInSideBySide: s.setShowDiffInSideBySide,
+      setShowBoxes: s.setShowBoxes,
+      setDrawMaskMode: s.setDrawMaskMode,
+      setZoom: s.setZoom,
+      setOverlayOpacity: s.setOverlayOpacity,
+      setHighlightId: s.setHighlightId,
+      setDiffOptions: s.setDiffOptions,
+      setSelectedRegionId: s.setSelectedRegionId,
+      setDiffDataUrl: s.setDiffDataUrl,
+      setAaSkipped: s.setAaSkipped,
+      setIgnoredPx: s.setIgnoredPx,
+      setPassDurationMs: s.setPassDurationMs,
+      setGeneratedScript: s.setGeneratedScript,
+      setScriptOptions: s.setScriptOptions,
+      setModalOpen: s.setModalOpen,
+      setEditModalOpen: s.setEditModalOpen,
+      setModalInitialMode: s.setModalInitialMode,
+      setXrayTarget: s.setXrayTarget,
+      refreshFigmaStatus: s.refreshFigmaStatus,
+      fetchServerConfig: s.fetchServerConfig,
+    })),
+  );
+
+  const requestedRunIdRef = useRef<string | undefined>(initialRunId);
+
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab, setActiveTab]);
+
+  useEffect(() => {
+    requestedRunIdRef.current = initialRunId;
+    if (!initialRunId) return;
+    if (runsRef.current.some((r) => r.id === initialRunId)) {
+      setActiveRunId(initialRunId);
+    }
+  }, [initialRunId, setActiveRunId]);
 
   useEffect(() => {
     try {
@@ -253,89 +419,20 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
     } catch {
       // Ignore storage errors
     }
-  }, []);
-
-  const toggleSidebarCollapsed = useCallback(() => {
-    setSidebarCollapsed((prev) => {
-      const next = !prev;
-      try {
-        window.localStorage.setItem('specdiff-sidebar-collapsed', next ? '1' : '0');
-      } catch {
-        // Ignore storage errors
-      }
-      return next;
-    });
-  }, []);
-
-  const [runs, setRuns] = useState<RegressionRun[]>([]);
-  const [activeRunId, setActiveRunId] = useState<string>('');
-  const [hydrated, setHydrated] = useState(false);
-  const [computing, setComputing] = useState(false);
-  const [siteCaptureAvailable, setSiteCaptureAvailable] = useState(false);
-  const [localTargetsEnabled, setLocalTargetsEnabled] = useState(false);
-  const [captureJobs, setCaptureJobs] = useState<CaptureJob[]>([]);
-  const [jobsTrayExpanded, setJobsTrayExpanded] = useState(true);
-
-  const [mode, setMode] = useState<ComparisonMode>('side-by-side');
-  const [showDiffInSideBySide, setShowDiffInSideBySide] = useState(true);
-  const [showBoxes, setShowBoxes] = useState(true);
-  const [drawMaskMode, setDrawMaskMode] = useState(false);
-  const [zoom, setZoom] = useState(100);
-  const [overlayOpacity, setOverlayOpacity] = useState(0.5);
-  const [highlightId, setHighlightId] = useState<HighlightColorId>('crimson');
-  const [diffOptions, setDiffOptions] = useState<DiffOptions>(DEFAULT_DIFF_OPTIONS);
-  const [selectedRegionId, setSelectedRegionId] = useState<string | null>(null);
-
-  const [diffDataUrl, setDiffDataUrl] = useState<string>('');
-  const [aaSkipped, setAaSkipped] = useState(0);
-  const [ignoredPx, setIgnoredPx] = useState(0);
-  const [passDurationMs, setPassDurationMs] = useState(0);
-  const [generatedScript, setGeneratedScript] = useState<string>('');
-
-  const [scriptOptions, setScriptOptions] = useState<ScriptOptions>({
-    framework: 'playwright',
-    includeMasks: true,
-    fullPage: false,
-    waitForFonts: true,
-    generateDiffArtifact: true,
-    includeFigmaMetadata: true,
-    testName: '',
-  });
-
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editModalOpen, setEditModalOpen] = useState(false);
-  const [modalInitialMode, setModalInitialMode] =
-    useState<ComparisonSourceKind>('hosted-vs-hosted');
-  const [xrayTarget, setXrayTarget] = useState<{ url: string; selector?: string } | null>(null);
-
-  const [figmaStatus, setFigmaStatus] = useState<FigmaAuthStatus>({
-    connected: false,
-    oauthConfigured: false,
-    serverTokenConfigured: false,
-    user: null,
-  });
-
-  const refreshFigmaStatus = useCallback(async () => {
-    try {
-      const res = await fetch('/api/auth/status', { credentials: 'include' });
-      if (!res.ok) return;
-      const data = (await res.json()) as FigmaAuthStatus;
-      setFigmaStatus(data);
-    } catch {
-      // Keep current status on transient network errors
-    }
-  }, []);
+  }, [setSidebarCollapsed]);
 
   useEffect(() => {
     const saved = loadSavedRuns();
+    const requestedId = requestedRunIdRef.current;
     if (saved.length > 0) {
       setRuns(saved);
-      setActiveRunId(saved[0].id);
-      setScriptOptions((prev) => ({ ...prev, testName: saved[0].title }));
+      const target = (requestedId && saved.find((r) => r.id === requestedId)) || saved[0];
+      setActiveRunId(target.id);
+      setScriptOptions((prev) => ({ ...prev, testName: target.title }));
     }
     setHydrated(true);
 
-    // Hydrate durable history from SQLite and migrate legacy localStorage runs automatically.
+    // Hydrate durable history from SQLite (Zod-validated) and migrate legacy localStorage runs once.
     void loadRunsFromServer().then((serverRuns) => {
       if (!serverRuns || serverRuns.length === 0) return;
       setRuns((prev) => {
@@ -346,20 +443,25 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
         }
         return Array.from(byId.values());
       });
+      if (requestedId) {
+        const matched = serverRuns.find((r) => r.id === requestedId);
+        if (matched) {
+          setActiveRunId(matched.id);
+          setScriptOptions((prev) => ({ ...prev, testName: matched.title }));
+        }
+      }
     });
 
     void refreshFigmaStatus();
-    fetch('/api/config')
-      .then((r) => r.json())
-      .then((d) => {
-        setSiteCaptureAvailable(Boolean(d.siteCaptureAvailable));
-        setLocalTargetsEnabled(Boolean(d.localTargetsEnabled));
-      })
-      .catch(() => {
-        setSiteCaptureAvailable(false);
-        setLocalTargetsEnabled(false);
-      });
-  }, [refreshFigmaStatus]);
+    void fetchServerConfig();
+  }, [
+    fetchServerConfig,
+    refreshFigmaStatus,
+    setActiveRunId,
+    setHydrated,
+    setRuns,
+    setScriptOptions,
+  ]);
 
   const pixelCacheRef = useRef<Map<string, PixelCacheEntry>>(new Map());
   const abortControllersRef = useRef<Map<string, AbortController>>(new Map());
@@ -548,6 +650,7 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
   const handleSelectTab = (tab: ActiveTab) => {
     setHasInteracted(true);
     setActiveTab(tab);
+    syncStudioUrl(tab, useStudioStore.getState().activeRunId, 'push');
   };
 
   const handleSelectRun = (runId: string) => {
@@ -555,6 +658,7 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
     setActiveRunId(runId);
     setSelectedRegionId(null);
     setDrawMaskMode(false);
+    syncStudioUrl(useStudioStore.getState().activeTab, runId, 'replace');
   };
 
   const handleAddMask = (mask: MaskRect) => {
@@ -618,6 +722,7 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
   const handleOpenInXRay = (url: string, selector?: string) => {
     setXrayTarget({ url, selector });
     setActiveTab('xray');
+    syncStudioUrl('xray', null, 'push');
   };
 
   const handleDeleteRun = (runId: string) => {
@@ -1847,16 +1952,28 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
               activeRunId={activeRun?.id ?? ''}
               activeJobsByRunId={activeJobsByRunId}
               onOpenRun={(id) => {
-                handleSelectRun(id);
+                setHasInteracted(true);
+                setActiveRunId(id);
+                setSelectedRegionId(null);
+                setDrawMaskMode(false);
                 setActiveTab('compare');
+                syncStudioUrl('compare', id, 'push');
               }}
               onOpenRunReport={(id) => {
-                handleSelectRun(id);
+                setHasInteracted(true);
+                setActiveRunId(id);
+                setSelectedRegionId(null);
+                setDrawMaskMode(false);
                 setActiveTab('report');
+                syncStudioUrl('report', id, 'push');
               }}
               onOpenRunScript={(id) => {
-                handleSelectRun(id);
+                setHasInteracted(true);
+                setActiveRunId(id);
+                setSelectedRegionId(null);
+                setDrawMaskMode(false);
                 setActiveTab('scripts');
+                syncStudioUrl('scripts', id, 'push');
               }}
               onDeleteRun={handleDeleteRun}
               onRecaptureAll={handleRecaptureAll}
@@ -2014,8 +2131,12 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
           onCancelJob={handleCancelCaptureJob}
           onRetryJob={handleRetryCaptureJob}
           onInspectRun={(runId) => {
-            handleSelectRun(runId);
+            setHasInteracted(true);
+            setActiveRunId(runId);
+            setSelectedRegionId(null);
+            setDrawMaskMode(false);
             setActiveTab('compare');
+            syncStudioUrl('compare', runId, 'push');
           }}
           onDismissJob={handleDismissCaptureJob}
           onClearFinished={handleClearFinishedJobs}
@@ -2027,8 +2148,12 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
           onClose={() => setSearchOpen(false)}
           runs={runs}
           onOpenRun={(runId, destination) => {
-            handleSelectRun(runId);
+            setHasInteracted(true);
+            setActiveRunId(runId);
+            setSelectedRegionId(null);
+            setDrawMaskMode(false);
             setActiveTab(destination);
+            syncStudioUrl(destination, runId, 'push');
           }}
           onSelectTab={handleSelectTab}
           onOpenNewComparison={() => openModalWithMode('hosted-vs-hosted')}

@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
+import { useXRayStore } from '@/src/stores';
 import {
   AlertCircle,
   ArrowDown,
@@ -94,30 +96,97 @@ export function XRayView({
   focusMode = false,
   onToggleFocusMode,
 }: XRayViewProps) {
-  const [workspaceMode, setWorkspaceMode] = useState<'single' | 'compare'>('single');
-  const [urlInput, setUrlInput] = useState(initialUrl?.trim() || 'https://example.com');
+  const {
+    workspaceMode,
+    urlInput,
+    viewportId,
+    mode,
+    inspectorTab,
+    styleSection,
+    htmlMode,
+    cssQuery,
+    showDimensions,
+    showFlexGridBadges,
+    showBoxGuides,
+    zoom,
+    panelOpen,
+    panelWidth,
+    aiOpen,
+    selectedNodeId,
+    hoveredNodeId,
+    hoveredBoxBand,
+    setWorkspaceMode,
+    setUrlInput,
+    setViewportId,
+    setMode,
+    setInspectorTab,
+    setStyleSection,
+    setHtmlMode,
+    setCssQuery,
+    setShowDimensions,
+    setShowFlexGridBadges,
+    setShowBoxGuides,
+    setZoom,
+    setPanelOpen,
+    setPanelWidth,
+    setAiOpen,
+    setSelectedNodeId,
+    setHoveredNodeId,
+    setHoveredBoxBand,
+    hydratePreferences,
+  } = useXRayStore(
+    useShallow((s) => ({
+      workspaceMode: s.workspaceMode,
+      urlInput: s.urlInput,
+      viewportId: s.viewportId,
+      mode: s.mode,
+      inspectorTab: s.inspectorTab,
+      styleSection: s.styleSection,
+      htmlMode: s.htmlMode,
+      cssQuery: s.cssQuery,
+      showDimensions: s.showDimensions,
+      showFlexGridBadges: s.showFlexGridBadges,
+      showBoxGuides: s.showBoxGuides,
+      zoom: s.zoom,
+      panelOpen: s.panelOpen,
+      panelWidth: s.panelWidth,
+      aiOpen: s.aiOpen,
+      selectedNodeId: s.selectedNodeId,
+      hoveredNodeId: s.hoveredNodeId,
+      hoveredBoxBand: s.hoveredBoxBand,
+      setWorkspaceMode: s.setWorkspaceMode,
+      setUrlInput: s.setUrlInput,
+      setViewportId: s.setViewportId,
+      setMode: s.setMode,
+      setInspectorTab: s.setInspectorTab,
+      setStyleSection: s.setStyleSection,
+      setHtmlMode: s.setHtmlMode,
+      setCssQuery: s.setCssQuery,
+      setShowDimensions: s.setShowDimensions,
+      setShowFlexGridBadges: s.setShowFlexGridBadges,
+      setShowBoxGuides: s.setShowBoxGuides,
+      setZoom: s.setZoom,
+      setPanelOpen: s.setPanelOpen,
+      setPanelWidth: s.setPanelWidth,
+      setAiOpen: s.setAiOpen,
+      setSelectedNodeId: s.setSelectedNodeId,
+      setHoveredNodeId: s.setHoveredNodeId,
+      setHoveredBoxBand: s.setHoveredBoxBand,
+      hydratePreferences: s.hydratePreferences,
+    })),
+  );
+
+  useEffect(() => {
+    hydratePreferences();
+  }, [hydratePreferences]);
+
   useEffect(() => {
     const trimmed = initialUrl?.trim();
     if (trimmed) {
       setUrlInput(trimmed);
       setWorkspaceMode('single');
     }
-  }, [initialUrl]);
-  const [viewportId, setViewportId] = useState('1280');
-  const [mode, setMode] = useState<XRayMode>('browse');
-  const [inspectorTab, setInspectorTab] = useState<XRayInspectorTab>('overview');
-  const [styleSection, setStyleSection] = useState<XRayStyleSection>('computed');
-  const [htmlMode, setHtmlMode] = useState<'outer' | 'inner'>('outer');
-  const [cssQuery, setCssQuery] = useState('');
-
-  const [showDimensions, setShowDimensions] = useState(true);
-  const [showFlexGridBadges, setShowFlexGridBadges] = useState(true);
-  const [showBoxGuides, setShowBoxGuides] = useState(false);
-
-  const [zoom, setZoom] = useState(1);
-  const [panelOpen, setPanelOpen] = useState(true);
-  const [panelWidth, setPanelWidth] = useState(440);
-  const [aiOpen, setAiOpen] = useState(false);
+  }, [initialUrl, setUrlInput, setWorkspaceMode]);
 
   const [snapshot, setSnapshot] = useState<XRaySnapshot | null>(null);
   const [loading, setLoading] = useState(false);
@@ -141,9 +210,6 @@ export function XRayView({
   });
   const [clickRipple, setClickRipple] = useState<{ x: number; y: number; id: number } | null>(null);
 
-  const [selectedNodeId, setSelectedNodeId] = useState<number | null>(null);
-  const [hoveredNodeId, setHoveredNodeId] = useState<number | null>(null);
-  const [hoveredBoxBand, setHoveredBoxBand] = useState<XRayBoxBand>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const canvasRef = useRef<HTMLDivElement>(null);

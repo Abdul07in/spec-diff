@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { xrayAiActionSchema } from '../../schemas/xray';
 import { apiError } from '../api/response';
 
 export const MAX_STANDARD_JSON_BYTES = 256 * 1024; // 256 KB
@@ -127,7 +128,7 @@ export const xrayInspectSchema = z.object({
 });
 
 export const xrayAiSchema = z.object({
-  action: z.enum(['explain', 'debug', 'recreate-react', 'recreate-html', 'custom']).default('explain'),
+  action: xrayAiActionSchema.default('explain'),
   elementContext: z.string().trim().min(1, 'Select an element before sending context to AI.').max(64_000, 'Element context exceeds maximum length.'),
   prompt: z.string().trim().max(4_000, 'Prompt exceeds 4,000 characters.').optional().default(''),
   pageUrl: z.string().trim().max(2048).optional().default(''),

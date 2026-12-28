@@ -1,4 +1,5 @@
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -101,7 +102,7 @@ export function Sidebar({
               <ScanEye className="size-4" aria-hidden="true" />
             </button>
           ) : (
-            <a
+            <Link
               href="/"
               title="Back to SpecDiff overview"
               className="flex items-center gap-2 min-w-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring hover:opacity-90 transition-opacity"
@@ -112,7 +113,7 @@ export function Sidebar({
               <span className="font-display text-[16px] font-bold tracking-tight text-foreground whitespace-nowrap">
                 SpecDiff
               </span>
-            </a>
+            </Link>
           )}
         </div>
         <Button

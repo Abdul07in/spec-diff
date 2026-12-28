@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import {
   Database,
   Download,
@@ -16,12 +16,8 @@ import {
   CardHeader,
   CardTitle,
 } from '@/src/components/ui/card';
-
-interface BackupEntry {
-  filename: string;
-  sizeBytes: number;
-  createdAt: string;
-}
+import { storageBundleSchema } from '@/src/schemas';
+import { useSettingsStore } from '@/src/stores';
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -30,65 +26,34 @@ function formatBytes(bytes: number): string {
 }
 
 export function LocalStorageCard() {
-  const [backups, setBackups] = useState<BackupEntry[]>([]);
-  const [busy, setBusy] = useState<string | null>(null);
+  const backups = useSettingsStore((s) => s.backups);
+  const busy = useSettingsStore((s) => s.busyAction);
+  const loadBackups = useSettingsStore((s) => s.loadBackups);
+  const createBackup = useSettingsStore((s) => s.createBackup);
+  const restoreBackup = useSettingsStore((s) => s.restoreBackup);
+  const importBundleJson = useSettingsStore((s) => s.importBundleJson);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-
-  const loadBackups = useCallback(async () => {
-    try {
-      const res = await fetch('/api/storage/backup', { cache: 'no-store' });
-      if (!res.ok) return;
-      const data = (await res.json()) as { ok?: boolean; backups?: BackupEntry[] };
-      if (data.ok && Array.isArray(data.backups)) {
-        setBackups(data.backups);
-      }
-    } catch {
-      // Ignore transient errors
-    }
-  }, []);
 
   useEffect(() => {
     void loadBackups();
   }, [loadBackups]);
 
   const handleCreateBackup = async () => {
-    setBusy('backup');
-    try {
-      const res = await fetch('/api/storage/backup', { method: 'POST' });
-      const data = (await res.json()) as { ok?: boolean; error?: string; backups?: BackupEntry[] };
-      if (!res.ok || !data.ok) {
-        toast.error(data.error || 'Unable to create database backup.');
-        return;
-      }
-      setBackups(data.backups ?? []);
-      toast.success('Local database backup created');
-    } catch {
-      toast.error('Failed to reach backup endpoint.');
-    } finally {
-      setBusy(null);
+    const res = await createBackup();
+    if (!res.ok) {
+      toast.error(res.error || 'Unable to create database backup.');
+      return;
     }
+    toast.success('Local database backup created');
   };
 
   const handleRestore = async (filename: string) => {
-    setBusy(`restore:${filename}`);
-    try {
-      const res = await fetch('/api/storage/restore', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ filename }),
-      });
-      const data = (await res.json()) as { ok?: boolean; error?: string; backups?: BackupEntry[] };
-      if (!res.ok || !data.ok) {
-        toast.error(data.error || 'Unable to restore database backup.');
-        return;
-      }
-      setBackups(data.backups ?? []);
-      toast.success('Backup restored (safety snapshot saved). Reload to refresh history.');
-    } catch {
-      toast.error('Failed to restore database backup.');
-    } finally {
-      setBusy(null);
+    const res = await restoreBackup(filename);
+    if (!res.ok) {
+      toast.error(res.error || 'Unable to restore database backup.');
+      return;
     }
+    toast.success('Backup restored (safety snapshot saved). Reload to refresh history.');
   };
 
   const handleExport = () => {
@@ -103,32 +68,25 @@ export function LocalStorageCard() {
 
   const handleImportFile = async (file: File | undefined) => {
     if (!file) return;
-    setBusy('import');
     try {
       const text = await file.text();
-      const parsed = JSON.parse(text) as unknown;
-      const res = await fetch('/api/storage/import', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(parsed),
-      });
-      const data = (await res.json()) as {
-        ok?: boolean;
-        error?: string;
-        importedRuns?: number;
-        importedSettings?: number;
-      };
-      if (!res.ok || !data.ok) {
-        toast.error(data.error || 'Unable to import JSON bundle.');
+      const raw = JSON.parse(text) as unknown;
+      const validated = storageBundleSchema.safeParse(raw);
+      if (!validated.success) {
+        toast.error('Selected file does not match the SpecDiff export format.');
+        return;
+      }
+      const res = await importBundleJson(validated.data);
+      if (!res.ok) {
+        toast.error(res.error || 'Unable to import JSON bundle.');
         return;
       }
       toast.success(
-        `Imported ${data.importedRuns ?? 0} runs and ${data.importedSettings ?? 0} settings.`,
+        `Imported ${res.importedRuns ?? 0} runs and ${res.importedSettings ?? 0} settings.`,
       );
     } catch {
       toast.error('Selected file is not a valid SpecDiff JSON export.');
     } finally {
-      setBusy(null);
       if (fileInputRef.current) fileInputRef.current.value = '';
     }
   };
