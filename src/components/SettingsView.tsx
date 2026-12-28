@@ -39,6 +39,7 @@ import { cn } from '@/src/lib/utils';
 import { isTrustedOAuthOrigin } from '../lib/oauthOrigin';
 import { useTheme, type ThemeMode } from './ThemeProvider';
 import { PWAInstallButton } from './PWAInstallButton';
+import { LocalStorageCard } from './settings/LocalStorageCard';
 import type { DiffOptions, FigmaAuthStatus } from '../types/diff';
 
 interface SettingsViewProps {
@@ -697,6 +698,8 @@ export function SettingsView({
           </div>
         </CardContent>
       </Card>
+
+      <LocalStorageCard />
     </div>
   );
 }

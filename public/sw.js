@@ -1,4 +1,4 @@
-const CACHE_NAME = 'specdiff-shell-v2';
+const CACHE_NAME = 'specdiff-shell-v3';
 const PRECACHE_URLS = [
   '/manifest.webmanifest',
   '/icon.svg',
@@ -74,7 +74,10 @@ self.addEventListener('fetch', (event) => {
   // Navigation requests: always prefer fresh network HTML to avoid stale chunk references.
   // Only fall back to a cached offline shell when the network is genuinely unavailable.
   if (request.mode === 'navigate') {
-    const isDevHost = url.hostname.startsWith('ais-dev-');
+    const isDevHost =
+      url.hostname.startsWith('ais-dev-') ||
+      url.hostname === 'localhost' ||
+      url.hostname === '127.0.0.1';
     event.respondWith(
       fetch(request)
         .then((response) => {

@@ -163,16 +163,6 @@ function isAntialiased(
   );
 }
 
-function isPixelMasked(x: number, y: number, masks: MaskRect[]): boolean {
-  for (let i = 0; i < masks.length; i++) {
-    const m = masks[i];
-    if (x >= m.x && x < m.x + m.width && y >= m.y && y < m.y + m.height) {
-      return true;
-    }
-  }
-  return false;
-}
-
 export function evaluateRegressionStatus(
   mismatchPercent: number,
   warnThresholdPercent: number,
@@ -235,53 +225,72 @@ function classifyRegion(
   return { severity, category, label, description };
 }
 
-/**
- * Group mismatched pixels into discrete merged bounding boxes using a spatial cell grid
- * followed by iterative proximity merging (deterministic and O(N)).
- */
-export function extractDiffRegions(
-  mismatchFlags: Uint8Array,
-  deltaMap: Float32Array,
+export const MAX_DIFF_PIXELS = 25_000_000;
+const DIFF_CELL_SIZE = 16;
+const DIFF_CHUNK_ROWS = 256;
+
+interface RegionAccumulator {
+  width: number;
+  height: number;
+  cellSize: number;
+  cols: number;
+  rows: number;
+  cellHasDiff: Uint8Array;
+  cellPixels: Uint32Array;
+  cellDeltaSum: Float32Array;
+  cellMaxDelta: Float32Array;
+  cellMinX: Int32Array;
+  cellMinY: Int32Array;
+  cellMaxX: Int32Array;
+  cellMaxY: Int32Array;
+}
+
+function createRegionAccumulator(
   width: number,
   height: number,
-  cellSize = 16,
-  mergeGap = 14,
-  minPixels = 16,
-): DiffRegion[] {
+  cellSize = DIFF_CELL_SIZE,
+): RegionAccumulator {
   const cols = Math.ceil(width / cellSize);
   const rows = Math.ceil(height / cellSize);
   const cellCount = cols * rows;
+  return {
+    width,
+    height,
+    cellSize,
+    cols,
+    rows,
+    cellHasDiff: new Uint8Array(cellCount),
+    cellPixels: new Uint32Array(cellCount),
+    cellDeltaSum: new Float32Array(cellCount),
+    cellMaxDelta: new Float32Array(cellCount),
+    cellMinX: new Int32Array(cellCount).fill(width),
+    cellMinY: new Int32Array(cellCount).fill(height),
+    cellMaxX: new Int32Array(cellCount).fill(-1),
+    cellMaxY: new Int32Array(cellCount).fill(-1),
+  };
+}
 
-  const cellHasDiff = new Uint8Array(cellCount);
-  const cellPixels = new Uint32Array(cellCount);
-  const cellDeltaSum = new Float32Array(cellCount);
-  const cellMaxDelta = new Float32Array(cellCount);
-  const cellMinX = new Int32Array(cellCount).fill(width);
-  const cellMinY = new Int32Array(cellCount).fill(height);
-  const cellMaxX = new Int32Array(cellCount).fill(-1);
-  const cellMaxY = new Int32Array(cellCount).fill(-1);
+function finalizeRegionsFromAccumulator(
+  acc: RegionAccumulator,
+  mergeGap = 14,
+  minPixels = 16,
+): DiffRegion[] {
+  const {
+    width,
+    height,
+    cols,
+    rows,
+    cellHasDiff,
+    cellPixels,
+    cellDeltaSum,
+    cellMaxDelta,
+    cellMinX,
+    cellMinY,
+    cellMaxX,
+    cellMaxY,
+  } = acc;
+  const cellCount = cols * rows;
 
-  for (let y = 0; y < height; y++) {
-    const r = Math.floor(y / cellSize);
-    const rowOffset = y * width;
-    for (let x = 0; x < width; x++) {
-      const idx = rowOffset + x;
-      if (mismatchFlags[idx] !== 1) continue;
-      const c = Math.floor(x / cellSize);
-      const cellIdx = r * cols + c;
-      cellHasDiff[cellIdx] = 1;
-      cellPixels[cellIdx]++;
-      const d = deltaMap[idx];
-      cellDeltaSum[cellIdx] += d;
-      if (d > cellMaxDelta[cellIdx]) cellMaxDelta[cellIdx] = d;
-      if (x < cellMinX[cellIdx]) cellMinX[cellIdx] = x;
-      if (y < cellMinY[cellIdx]) cellMinY[cellIdx] = y;
-      if (x > cellMaxX[cellIdx]) cellMaxX[cellIdx] = x;
-      if (y > cellMaxY[cellIdx]) cellMaxY[cellIdx] = y;
-    }
-  }
-
-  // BFS 8-connected components over occupied cells
   const visited = new Uint8Array(cellCount);
   interface RawBox {
     minX: number;
@@ -342,7 +351,6 @@ export function extractDiffRegions(
     }
   }
 
-  // Merge nearby overlapping bounding boxes so fragmented glyphs become coherent defect cards
   let merged = true;
   while (merged) {
     merged = false;
@@ -421,8 +429,58 @@ export function extractDiffRegions(
 }
 
 /**
+ * Group mismatched pixels into discrete merged bounding boxes using a spatial cell grid
+ * followed by iterative proximity merging (deterministic and O(N)).
+ */
+export function extractDiffRegions(
+  mismatchFlags: Uint8Array,
+  deltaMap: Float32Array,
+  width: number,
+  height: number,
+  cellSize = DIFF_CELL_SIZE,
+  mergeGap = 14,
+  minPixels = 16,
+): DiffRegion[] {
+  const acc = createRegionAccumulator(width, height, cellSize);
+  const {
+    cols,
+    cellHasDiff,
+    cellPixels,
+    cellDeltaSum,
+    cellMaxDelta,
+    cellMinX,
+    cellMinY,
+    cellMaxX,
+    cellMaxY,
+  } = acc;
+
+  for (let y = 0; y < height; y++) {
+    const r = (y / cellSize) | 0;
+    const rowOffset = y * width;
+    for (let x = 0; x < width; x++) {
+      const idx = rowOffset + x;
+      if (mismatchFlags[idx] !== 1) continue;
+      const c = (x / cellSize) | 0;
+      const cellIdx = r * cols + c;
+      cellHasDiff[cellIdx] = 1;
+      cellPixels[cellIdx]++;
+      const d = deltaMap[idx];
+      cellDeltaSum[cellIdx] += d;
+      if (d > cellMaxDelta[cellIdx]) cellMaxDelta[cellIdx] = d;
+      if (x < cellMinX[cellIdx]) cellMinX[cellIdx] = x;
+      if (y < cellMinY[cellIdx]) cellMinY[cellIdx] = y;
+      if (x > cellMaxX[cellIdx]) cellMaxX[cellIdx] = x;
+      if (y > cellMaxY[cellIdx]) cellMaxY[cellIdx] = y;
+    }
+  }
+
+  return finalizeRegionsFromAccumulator(acc, mergeGap, minPixels);
+}
+
+/**
  * Core pure pixel-to-pixel comparison engine.
- * Compares baseline and actual RGBA Uint8ClampedArrays of identical dimensions.
+ * Streams full-page images in horizontal strips and accumulates region cells inline,
+ * avoiding per-pixel mismatch/delta scratch buffers while preserving exact output.
  */
 export function comparePixelBuffers(
   baseline: Uint8ClampedArray,
@@ -432,7 +490,15 @@ export function comparePixelBuffers(
   options: DiffOptions,
 ): DiffResult {
   const start = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0) {
+    throw new Error(`Invalid image dimensions: ${width}x${height}.`);
+  }
   const totalPixels = width * height;
+  if (totalPixels > MAX_DIFF_PIXELS) {
+    throw new Error(
+      `Image dimensions ${width}×${height} (${totalPixels.toLocaleString()} px) exceed the maximum limit of ${MAX_DIFF_PIXELS.toLocaleString()} pixels.`,
+    );
+  }
   if (baseline.length !== actual.length || baseline.length !== totalPixels * 4) {
     throw new Error(
       `Image buffer size mismatch: expected ${totalPixels * 4} bytes, got baseline=${baseline.length}, actual=${actual.length}.`,
@@ -441,8 +507,19 @@ export function comparePixelBuffers(
 
   const maxDelta = MAX_YIQ_DELTA * options.threshold * options.threshold;
   const diffData = new Uint8ClampedArray(totalPixels * 4);
-  const mismatchFlags = new Uint8Array(totalPixels);
-  const deltaMap = new Float32Array(totalPixels);
+  const acc = createRegionAccumulator(width, height, DIFF_CELL_SIZE);
+  const {
+    cols,
+    cellSize,
+    cellHasDiff,
+    cellPixels,
+    cellDeltaSum,
+    cellMaxDelta,
+    cellMinX,
+    cellMinY,
+    cellMaxX,
+    cellMaxY,
+  } = acc;
 
   let mismatchedPixels = 0;
   let antialiasedPixels = 0;
@@ -450,62 +527,122 @@ export function comparePixelBuffers(
 
   const [dr, dg, db] = options.diffColor;
   const [ar, ag, ab] = options.aaColor;
-  const hasMasks = options.masks.length > 0;
+  const masks = options.masks;
+  const hasMasks = masks.length > 0;
+  const activeMasks: MaskRect[] = [];
+  const diffMaskOnly = options.diffMaskOnly;
+  const ignoreAa = options.ignoreAntialiasing;
+  const alpha = options.alpha;
 
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const idx = y * width + x;
-      const pos = idx * 4;
+  // Process in horizontal strips for better CPU cache locality on large full-page images.
+  for (let stripStart = 0; stripStart < height; stripStart += DIFF_CHUNK_ROWS) {
+    const stripEnd = Math.min(height, stripStart + DIFF_CHUNK_ROWS);
+    for (let y = stripStart; y < stripEnd; y++) {
+      const cellRowOffset = ((y / cellSize) | 0) * cols;
+      const rowOffset = y * width;
 
-      if (hasMasks && isPixelMasked(x, y, options.masks)) {
-        ignoredPixels++;
-        if (options.diffMaskOnly) {
-          diffData[pos] = 226;
-          diffData[pos + 1] = 232;
-          diffData[pos + 2] = 240;
-          diffData[pos + 3] = 90;
-        } else {
-          // Subtle blue-slate tint for masked/ignored areas
-          diffData[pos] = Math.round(baseline[pos] * 0.65 + 148 * 0.35);
-          diffData[pos + 1] = Math.round(baseline[pos + 1] * 0.65 + 163 * 0.35);
-          diffData[pos + 2] = Math.round(baseline[pos + 2] * 0.65 + 184 * 0.35);
-          diffData[pos + 3] = 255;
-        }
-        continue;
-      }
-
-      const delta = colorDelta(baseline, actual, pos, pos, false);
-      const absDelta = Math.abs(delta);
-
-      if (absDelta > maxDelta) {
-        const aa =
-          options.ignoreAntialiasing &&
-          (isAntialiased(baseline, x, y, width, height, actual) ||
-            isAntialiased(actual, x, y, width, height, baseline));
-
-        if (aa) {
-          antialiasedPixels++;
-          if (!options.diffMaskOnly) {
-            diffData[pos] = ar;
-            diffData[pos + 1] = ag;
-            diffData[pos + 2] = ab;
-            diffData[pos + 3] = 175;
+      // Filter masks active for this row once rather than scanning all masks per pixel.
+      activeMasks.length = 0;
+      if (hasMasks) {
+        for (let mIdx = 0; mIdx < masks.length; mIdx++) {
+          const m = masks[mIdx];
+          if (y >= m.y && y < m.y + m.height) {
+            activeMasks.push(m);
           }
-        } else {
-          mismatchedPixels++;
-          mismatchFlags[idx] = 1;
-          deltaMap[idx] = Math.min(1, Math.sqrt(absDelta / MAX_YIQ_DELTA));
-          // Slightly modulate opacity/intensity by perceptual delta magnitude
-          diffData[pos] = dr;
-          diffData[pos + 1] = dg;
-          diffData[pos + 2] = db;
-          diffData[pos + 3] = 255;
         }
-      } else {
-        if (!options.diffMaskOnly) {
+      }
+      const rowHasMasks = activeMasks.length > 0;
+
+      for (let x = 0; x < width; x++) {
+        const idx = rowOffset + x;
+        const pos = idx << 2;
+
+        if (rowHasMasks) {
+          let masked = false;
+          for (let mIdx = 0; mIdx < activeMasks.length; mIdx++) {
+            const m = activeMasks[mIdx];
+            if (x >= m.x && x < m.x + m.width) {
+              masked = true;
+              break;
+            }
+          }
+          if (masked) {
+            ignoredPixels++;
+            if (diffMaskOnly) {
+              diffData[pos] = 226;
+              diffData[pos + 1] = 232;
+              diffData[pos + 2] = 240;
+              diffData[pos + 3] = 90;
+            } else {
+              diffData[pos] = Math.round(baseline[pos] * 0.65 + 148 * 0.35);
+              diffData[pos + 1] = Math.round(baseline[pos + 1] * 0.65 + 163 * 0.35);
+              diffData[pos + 2] = Math.round(baseline[pos + 2] * 0.65 + 184 * 0.35);
+              diffData[pos + 3] = 255;
+            }
+            continue;
+          }
+        }
+
+        // Fast exact RGBA match path before perceptual YIQ calculation.
+        if (
+          baseline[pos] === actual[pos] &&
+          baseline[pos + 1] === actual[pos + 1] &&
+          baseline[pos + 2] === actual[pos + 2] &&
+          baseline[pos + 3] === actual[pos + 3]
+        ) {
+          if (!diffMaskOnly) {
+            const gray =
+              rgb2y(baseline[pos], baseline[pos + 1], baseline[pos + 2]) *
+              (baseline[pos + 3] / 255);
+            const val = Math.round(255 + (gray - 255) * alpha);
+            diffData[pos] = val;
+            diffData[pos + 1] = val;
+            diffData[pos + 2] = val;
+            diffData[pos + 3] = 255;
+          }
+          continue;
+        }
+
+        const delta = colorDelta(baseline, actual, pos, pos, false);
+        const absDelta = Math.abs(delta);
+
+        if (absDelta > maxDelta) {
+          const aa =
+            ignoreAa &&
+            (isAntialiased(baseline, x, y, width, height, actual) ||
+              isAntialiased(actual, x, y, width, height, baseline));
+
+          if (aa) {
+            antialiasedPixels++;
+            if (!diffMaskOnly) {
+              diffData[pos] = ar;
+              diffData[pos + 1] = ag;
+              diffData[pos + 2] = ab;
+              diffData[pos + 3] = 175;
+            }
+          } else {
+            mismatchedPixels++;
+            const normalizedDelta = Math.min(1, Math.sqrt(absDelta / MAX_YIQ_DELTA));
+            const cellIdx = cellRowOffset + ((x / cellSize) | 0);
+            cellHasDiff[cellIdx] = 1;
+            cellPixels[cellIdx]++;
+            cellDeltaSum[cellIdx] += normalizedDelta;
+            if (normalizedDelta > cellMaxDelta[cellIdx]) cellMaxDelta[cellIdx] = normalizedDelta;
+            if (x < cellMinX[cellIdx]) cellMinX[cellIdx] = x;
+            if (y < cellMinY[cellIdx]) cellMinY[cellIdx] = y;
+            if (x > cellMaxX[cellIdx]) cellMaxX[cellIdx] = x;
+            if (y > cellMaxY[cellIdx]) cellMaxY[cellIdx] = y;
+
+            diffData[pos] = dr;
+            diffData[pos + 1] = dg;
+            diffData[pos + 2] = db;
+            diffData[pos + 3] = 255;
+          }
+        } else if (!diffMaskOnly) {
           const gray =
-            rgb2y(baseline[pos], baseline[pos + 1], baseline[pos + 2]) * (baseline[pos + 3] / 255);
-          const val = Math.round(255 + (gray - 255) * options.alpha);
+            rgb2y(baseline[pos], baseline[pos + 1], baseline[pos + 2]) *
+            (baseline[pos + 3] / 255);
+          const val = Math.round(255 + (gray - 255) * alpha);
           diffData[pos] = val;
           diffData[pos + 1] = val;
           diffData[pos + 2] = val;
@@ -523,7 +660,7 @@ export function comparePixelBuffers(
     options.warnThresholdPercent,
     options.failThresholdPercent,
   );
-  const regions = extractDiffRegions(mismatchFlags, deltaMap, width, height);
+  const regions = finalizeRegionsFromAccumulator(acc);
   const end = typeof performance !== 'undefined' ? performance.now() : Date.now();
 
   return {

@@ -8,6 +8,7 @@ import {
   captureWebsiteWithCdp,
   executeFlowWithCdp,
   inspectWebsiteWithCdp,
+  resolveChromiumSecurityFlags,
 } from './cdpBrowser';
 import type { AuthConfig, FlowRunResult, FlowStep } from '@/src/types/diff';
 import type { XRaySnapshot } from '@/src/types/xray';
@@ -140,14 +141,14 @@ export async function captureWebsiteScreenshot(
     const start = Date.now();
     try {
       const args = [
-        '--no-sandbox',
+        ...resolveChromiumSecurityFlags(),
         '--disable-gpu',
         '--disable-dev-shm-usage',
         '--disable-extensions',
         '--disable-background-networking',
         '--hide-scrollbars',
         '--mute-audio',
-        '--ignore-certificate-errors',
+        '--no-first-run',
         '--virtual-time-budget=4000',
         `--window-size=${width},${height}`,
         `--screenshot=${tempFile}`,

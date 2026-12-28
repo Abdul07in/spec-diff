@@ -33,9 +33,9 @@ const nextConfig: NextConfig = {
   experimental: {
     optimizePackageImports: ['lucide-react'],
   },
-  serverExternalPackages: [],
+  serverExternalPackages: ['node:sqlite'],
   async headers() {
-    return [
+    const rules = [
       {
         source: '/sw.js',
         headers: [
@@ -51,6 +51,15 @@ const nextConfig: NextConfig = {
         ],
       },
     ];
+    if (process.env.NODE_ENV !== 'production') {
+      rules.unshift({
+        source: '/_next/static/:path*',
+        headers: [
+          { key: 'Cache-Control', value: 'no-store, no-cache, must-revalidate' },
+        ],
+      });
+    }
+    return rules;
   },
 };
 

@@ -27,10 +27,14 @@ self.addEventListener('message', (event: MessageEvent<WorkerRequest>) => {
       height,
       options,
     );
-    const diffDataBuffer = result.diffData.buffer.slice(
-      result.diffData.byteOffset,
-      result.diffData.byteOffset + result.diffData.byteLength,
-    ) as ArrayBuffer;
+    const diffDataBuffer =
+      result.diffData.byteOffset === 0 &&
+      result.diffData.byteLength === result.diffData.buffer.byteLength
+        ? (result.diffData.buffer as ArrayBuffer)
+        : (result.diffData.buffer.slice(
+            result.diffData.byteOffset,
+            result.diffData.byteOffset + result.diffData.byteLength,
+          ) as ArrayBuffer);
 
     const payload: WorkerResponse = {
       id,

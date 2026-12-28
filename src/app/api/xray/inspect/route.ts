@@ -1,26 +1,41 @@
 import { NextRequest } from 'next/server';
 import { inspectWebsiteDom } from '@/server/siteCapture';
 import { parseComparisonUrl } from '@/src/engine/figmaUrl';
-import { apiError, apiSuccess, safeErrorMessage } from '@/src/server/api/response';
+import {
+  apiError,
+  apiSuccess,
+  safeErrorMessage,
+  zodErrorResponse,
+} from '@/src/server/api/response';
+import { getBrowserJobQueue, JobQueueError } from '@/src/server/jobs/jobQueue';
 import { assertSafeAuthConfig, normalizeAuthConfig } from '@/src/server/security/authConfig';
+import { getWorkspaceKey, guardApiRequest } from '@/src/server/security/requestGuard';
 import { resolveSafeRedirectUrl } from '@/src/server/security/safeFetch';
+import {
+  MAX_STANDARD_JSON_BYTES,
+  parseJsonBodyWithLimit,
+  xrayInspectSchema,
+} from '@/src/server/validation/apiSchemas';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
-  const body = (await req.json().catch(() => ({}))) as {
-    url?: unknown;
-    width?: unknown;
-    height?: unknown;
-    maxNodes?: unknown;
-    auth?: unknown;
-  };
+  const denied = guardApiRequest(req);
+  if (denied) return denied;
 
-  const rawUrl = typeof body.url === 'string' ? body.url.trim() : '';
-  const parsedCheck = parseComparisonUrl(rawUrl);
+  const rawBody = await parseJsonBodyWithLimit(req, MAX_STANDARD_JSON_BYTES);
+  if (!rawBody.ok) return rawBody.response;
+
+  const parsedInput = xrayInspectSchema.safeParse(rawBody.data);
+  if (!parsedInput.success) return zodErrorResponse(parsedInput.error);
+
+  const { url, width, height, maxNodes, auth: rawAuth } = parsedInput.data;
+  const parsedCheck = parseComparisonUrl(url);
   if (!parsedCheck.valid || !parsedCheck.normalizedUrl) {
-    return apiError(parsedCheck.error || 'Enter a valid http(s) URL to inspect.');
+    return apiError(parsedCheck.error || 'Enter a valid http(s) URL to inspect.', {
+      code: 'VALIDATION_ERROR',
+    });
   }
 
   try {
@@ -31,19 +46,40 @@ export async function POST(req: NextRequest) {
       headers: { 'User-Agent': 'SpecDiff-XRay/1.0' },
     });
 
-    const auth = normalizeAuthConfig(body.auth);
+    const auth = normalizeAuthConfig(rawAuth);
     await assertSafeAuthConfig(auth);
 
-    const snapshot = await inspectWebsiteDom({
-      url: finalUrl.toString(),
-      width: typeof body.width === 'number' ? body.width : undefined,
-      height: typeof body.height === 'number' ? body.height : undefined,
-      maxNodes: typeof body.maxNodes === 'number' ? body.maxNodes : undefined,
-      auth,
-    });
+    const queue = getBrowserJobQueue();
+    const { jobId, promise } = queue.enqueue(
+      {
+        kind: 'inspect',
+        workspaceKey: getWorkspaceKey(req),
+        targetUrl: finalUrl.toString(),
+        timeoutMs: 45_000,
+      },
+      async (ctx) => {
+        ctx.reportProgress(20);
+        const snap = await inspectWebsiteDom({
+          url: finalUrl.toString(),
+          width,
+          height,
+          maxNodes,
+          auth,
+        });
+        ctx.reportProgress(95);
+        return snap;
+      },
+    );
 
-    return apiSuccess({ snapshot });
+    const snapshot = await promise;
+    return apiSuccess({ jobId, snapshot });
   } catch (err) {
-    return apiError(safeErrorMessage(err, 'Unable to inspect the target webpage.'));
+    if (err instanceof JobQueueError) {
+      return apiError(err.message, { status: err.status, code: err.code });
+    }
+    return apiError(safeErrorMessage(err, 'Unable to inspect the target webpage.'), {
+      status: 400,
+      code: 'UPSTREAM_ERROR',
+    });
   }
 }

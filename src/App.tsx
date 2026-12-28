@@ -37,7 +37,13 @@ import type {
   EnqueueCapturePayload,
   NewComparisonPayload,
 } from './components/NewComparisonModal';
-import { loadSavedRuns, saveRuns } from './utils/storage';
+import {
+  deleteRunFromServer,
+  loadRunsFromServer,
+  loadSavedRuns,
+  saveRuns,
+  syncRunsToServer,
+} from './utils/storage';
 import { mergeRegionAnnotations } from './utils/issueExport';
 import {
   DEFAULT_DIFF_OPTIONS,
@@ -329,6 +335,19 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
     }
     setHydrated(true);
 
+    // Hydrate durable history from SQLite and migrate legacy localStorage runs automatically.
+    void loadRunsFromServer().then((serverRuns) => {
+      if (!serverRuns || serverRuns.length === 0) return;
+      setRuns((prev) => {
+        const byId = new Map<string, RegressionRun>();
+        for (const run of serverRuns) byId.set(run.id, run);
+        for (const run of prev) {
+          if (!byId.has(run.id)) byId.set(run.id, run);
+        }
+        return Array.from(byId.values());
+      });
+    });
+
     void refreshFigmaStatus();
     fetch('/api/config')
       .then((r) => r.json())
@@ -521,6 +540,7 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
     if (!hydrated) return;
     const t = window.setTimeout(() => {
       saveRuns(runs);
+      void syncRunsToServer(runs);
     }, 300);
     return () => window.clearTimeout(t);
   }, [runs, hydrated]);
@@ -619,6 +639,7 @@ export default function App({ initialTab = 'compare' }: { initialTab?: ActiveTab
       saveRuns(next);
       return next;
     });
+    void deleteRunFromServer(runId);
     void notify('success', 'Regression run deleted');
   };
 

@@ -1,24 +1,33 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { startLiveSession } from '@/server/liveBrowserManager';
 import { parseComparisonUrl } from '@/src/engine/figmaUrl';
-import { apiError, safeErrorMessage } from '@/src/server/api/response';
+import { apiError, safeErrorMessage, zodErrorResponse } from '@/src/server/api/response';
+import { guardApiRequest } from '@/src/server/security/requestGuard';
 import { resolveSafeRedirectUrl } from '@/src/server/security/safeFetch';
+import {
+  liveStartSchema,
+  MAX_STANDARD_JSON_BYTES,
+  parseJsonBodyWithLimit,
+} from '@/src/server/validation/apiSchemas';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
-  const body = (await req.json().catch(() => ({}))) as {
-    url?: unknown;
-    width?: unknown;
-    height?: unknown;
-    includeDom?: unknown;
-  };
+  const denied = guardApiRequest(req);
+  if (denied) return denied;
 
-  const rawUrl = typeof body.url === 'string' ? body.url.trim() : '';
-  const parsed = parseComparisonUrl(rawUrl);
+  const rawBody = await parseJsonBodyWithLimit(req, MAX_STANDARD_JSON_BYTES);
+  if (!rawBody.ok) return rawBody.response;
+
+  const parsedInput = liveStartSchema.safeParse(rawBody.data);
+  if (!parsedInput.success) return zodErrorResponse(parsedInput.error);
+
+  const parsed = parseComparisonUrl(parsedInput.data.url);
   if (!parsed.valid || !parsed.normalizedUrl) {
-    return apiError(parsed.error || 'Enter a valid http(s) URL.');
+    return apiError(parsed.error || 'Enter a valid http(s) URL.', {
+      code: 'VALIDATION_ERROR',
+    });
   }
 
   try {
@@ -31,13 +40,16 @@ export async function POST(req: NextRequest) {
 
     const result = await startLiveSession({
       url: finalUrl.toString(),
-      width: typeof body.width === 'number' ? body.width : undefined,
-      height: typeof body.height === 'number' ? body.height : undefined,
-      includeDom: typeof body.includeDom === 'boolean' ? body.includeDom : true,
+      width: parsedInput.data.width,
+      height: parsedInput.data.height,
+      includeDom: parsedInput.data.includeDom ?? true,
     });
 
     return NextResponse.json(result);
   } catch (err) {
-    return apiError(safeErrorMessage(err, 'Unable to start live browser session.'));
+    return apiError(safeErrorMessage(err, 'Unable to start live browser session.'), {
+      status: 400,
+      code: 'UPSTREAM_ERROR',
+    });
   }
 }

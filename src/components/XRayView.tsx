@@ -62,6 +62,12 @@ import {
   summarizeSnapshot,
 } from '@/src/utils/xrayHelpers';
 import { cn } from '@/src/lib/utils';
+import {
+  XRAY_FORWARD_KEYS as FORWARD_KEYS,
+  XRAY_INSPECTOR_TABS as INSPECTOR_TABS,
+  XRAY_STYLE_SECTIONS as STYLE_SECTIONS,
+  XRAY_VIEWPORT_PRESETS as VIEWPORT_PRESETS,
+} from '@/src/components/xray/xrayShared';
 import type {
   LiveBrowserResponse,
   LiveScrollState,
@@ -80,49 +86,6 @@ interface XRayViewProps {
   focusMode?: boolean;
   onToggleFocusMode?: () => void;
 }
-
-const VIEWPORT_PRESETS = [
-  { id: '1280', label: '1280×800', width: 1280, height: 800 },
-  { id: '1440', label: '1440×900', width: 1440, height: 900 },
-  { id: '768', label: '768×1024', width: 768, height: 1024 },
-  { id: '390', label: '390×844', width: 390, height: 844 },
-];
-
-const INSPECTOR_TABS: { id: XRayInspectorTab; label: string }[] = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'html', label: 'HTML' },
-  { id: 'styles', label: 'Styles' },
-  { id: 'box-model', label: 'Box' },
-  { id: 'dom-tree', label: 'DOM' },
-  { id: 'layout', label: 'Layout' },
-  { id: 'context', label: 'Context' },
-];
-
-const STYLE_SECTIONS: { id: XRayStyleSection; label: string }[] = [
-  { id: 'computed', label: 'Computed' },
-  { id: 'rules', label: 'Rules' },
-  { id: 'inherited', label: 'Inherited' },
-  { id: 'before', label: '::before' },
-  { id: 'after', label: '::after' },
-  { id: 'variables', label: 'Variables' },
-];
-
-const FORWARD_KEYS = new Set([
-  'Enter',
-  'Backspace',
-  'Delete',
-  'Tab',
-  'Escape',
-  'ArrowUp',
-  'ArrowDown',
-  'ArrowLeft',
-  'ArrowRight',
-  'Home',
-  'End',
-  'PageUp',
-  'PageDown',
-  ' ',
-]);
 
 export function XRayView({
   siteCaptureAvailable,

@@ -16,6 +16,19 @@ export default function GlobalError({
     console.error('Unhandled route error:', error);
   }, [error]);
 
+  const isStaleChunkError =
+    /ChunkLoadError|module factory is not available|Loading chunk|Failed to fetch dynamically imported module/i.test(
+      error?.message || '',
+    );
+
+  const handleRetry = () => {
+    if (isStaleChunkError && typeof window !== 'undefined') {
+      window.location.reload();
+      return;
+    }
+    reset();
+  };
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-6 text-foreground">
       <div className="w-full max-w-md rounded-xl border border-border bg-card p-6 text-center shadow-sm">
@@ -23,15 +36,17 @@ export default function GlobalError({
           <AlertCircle className="size-5" aria-hidden="true" />
         </div>
         <h1 className="mt-4 font-display text-lg font-bold tracking-tight">
-          Something went wrong
+          {isStaleChunkError ? 'App updated — reload required' : 'Something went wrong'}
         </h1>
         <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
-          An unexpected error interrupted this page. Try reloading the view or return to the overview.
+          {isStaleChunkError
+            ? 'Your browser held an outdated bundle from an earlier build. Reload to load the latest version.'
+            : 'An unexpected error interrupted this page. Try reloading the view or return to the overview.'}
         </p>
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-          <Button type="button" onClick={() => reset()}>
+          <Button type="button" onClick={handleRetry}>
             <RotateCcw className="size-4" aria-hidden="true" />
-            Try again
+            {isStaleChunkError ? 'Reload page' : 'Try again'}
           </Button>
           <Button asChild variant="outline">
             <Link href="/">

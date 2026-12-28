@@ -1,17 +1,21 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { DEFAULT_XRAY_AI_MODEL, getGeminiClient } from '@/server/geminiClient';
+import {
+  apiError,
+  apiSuccess,
+  safeErrorMessage,
+  zodErrorResponse,
+} from '@/src/server/api/response';
+import { guardApiRequest } from '@/src/server/security/requestGuard';
+import {
+  MAX_AI_JSON_BYTES,
+  parseJsonBodyWithLimit,
+  xrayAiSchema,
+} from '@/src/server/validation/apiSchemas';
 import type { XRayAiAction } from '@/src/types/xray';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-
-const VALID_ACTIONS = new Set<XRayAiAction>([
-  'explain',
-  'debug',
-  'recreate-react',
-  'recreate-html',
-  'custom',
-]);
 
 function buildPrompt(action: XRayAiAction, elementContext: string, customPrompt: string): string {
   const cappedContext =
@@ -35,35 +39,22 @@ function buildPrompt(action: XRayAiAction, elementContext: string, customPrompt:
 }
 
 export async function POST(req: NextRequest) {
-  const body = (await req.json().catch(() => ({}))) as {
-    action?: unknown;
-    elementContext?: unknown;
-    prompt?: unknown;
-    pageUrl?: unknown;
-  };
+  const denied = guardApiRequest(req);
+  if (denied) return denied;
 
-  const action: XRayAiAction =
-    typeof body.action === 'string' && VALID_ACTIONS.has(body.action as XRayAiAction)
-      ? (body.action as XRayAiAction)
-      : 'explain';
+  const rawBody = await parseJsonBodyWithLimit(req, MAX_AI_JSON_BYTES);
+  if (!rawBody.ok) return rawBody.response;
 
-  const elementContext =
-    typeof body.elementContext === 'string' ? body.elementContext.trim() : '';
-  const customPrompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
-  const pageUrl = typeof body.pageUrl === 'string' ? body.pageUrl.trim() : '';
+  const parsedInput = xrayAiSchema.safeParse(rawBody.data);
+  if (!parsedInput.success) return zodErrorResponse(parsedInput.error);
 
-  if (!elementContext) {
-    return NextResponse.json(
-      { ok: false, error: 'Select an element before sending context to AI.' },
-      { status: 400 },
-    );
-  }
+  const { action, elementContext, prompt: customPrompt, pageUrl } = parsedInput.data;
 
   if (action === 'custom' && !customPrompt) {
-    return NextResponse.json(
-      { ok: false, error: 'Enter a question or instruction for the AI assistant.' },
-      { status: 400 },
-    );
+    return apiError('Enter a question or instruction for the AI assistant.', {
+      status: 400,
+      code: 'VALIDATION_ERROR',
+    });
   }
 
   try {
@@ -81,18 +72,30 @@ export async function POST(req: NextRequest) {
 
     const text = interaction.output_text?.trim() || '';
     if (!text) {
-      throw new Error('The AI service returned an empty response. Please try again.');
+      return apiError('The AI service returned an empty response. Please try again.', {
+        status: 502,
+        code: 'UPSTREAM_ERROR',
+      });
     }
 
-    return NextResponse.json({
-      ok: true,
+    return apiSuccess({
       text,
       model: DEFAULT_XRAY_AI_MODEL,
     });
   } catch (err) {
-    const rawMsg =
-      err instanceof Error ? err.message : 'Unable to complete AI inspection request.';
-    const status = rawMsg.includes('GEMINI_API_KEY') ? 503 : 502;
-    return NextResponse.json({ ok: false, error: rawMsg }, { status });
+    const rawMsg = err instanceof Error ? err.message : '';
+    if (rawMsg.includes('GEMINI_API_KEY')) {
+      return apiError('AI inspection is not configured on this server.', {
+        status: 503,
+        code: 'AUTH_REQUIRED',
+      });
+    }
+    return apiError(
+      safeErrorMessage(err, 'Unable to complete AI inspection request.'),
+      {
+        status: 502,
+        code: 'UPSTREAM_ERROR',
+      },
+    );
   }
 }

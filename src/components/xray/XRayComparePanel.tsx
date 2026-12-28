@@ -61,6 +61,11 @@ import {
   type ComparisonMode,
   type DiffRegion,
 } from '@/src/types/diff';
+import {
+  closeLiveSessionBeacon,
+  XRAY_COMPARE_STYLE_SECTIONS as STYLE_SECTIONS,
+  XRAY_VIEWPORT_PRESETS as VIEWPORT_PRESETS,
+} from './xrayShared';
 import type {
   LiveBrowserResponse,
   XRayBoxBand,
@@ -101,13 +106,6 @@ interface LiveSlot {
   busy: boolean;
 }
 
-const VIEWPORT_PRESETS = [
-  { id: '1280', label: '1280×800', width: 1280, height: 800 },
-  { id: '1440', label: '1440×900', width: 1440, height: 900 },
-  { id: '768', label: '768×1024', width: 768, height: 1024 },
-  { id: '390', label: '390×844', width: 390, height: 844 },
-];
-
 const INSPECTOR_TABS: { id: CompareInspectorTab; label: string }[] = [
   { id: 'diffs', label: 'Diffs' },
   { id: 'overview', label: 'Info' },
@@ -119,27 +117,8 @@ const INSPECTOR_TABS: { id: CompareInspectorTab; label: string }[] = [
   { id: 'context', label: 'Ctx' },
 ];
 
-const STYLE_SECTIONS: { id: XRayStyleSection; label: string }[] = [
-  { id: 'computed', label: 'Computed' },
-  { id: 'rules', label: 'Rules' },
-  { id: 'inherited', label: 'Inherited' },
-  { id: 'before', label: '::before' },
-  { id: 'after', label: '::after' },
-  { id: 'variables', label: 'Vars' },
-];
-
 const DOM_DIFF_PAGE_SIZE = 30;
 const LIVE_POLL_INTERVAL_MS = 1800;
-
-function closeLiveSessionBeacon(sessionId: string | null | undefined) {
-  if (!sessionId) return;
-  fetch('/api/xray/live/action', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ sessionId, action: 'close' }),
-    keepalive: true,
-  }).catch(() => {});
-}
 
 export function XRayComparePanel({
   siteCaptureAvailable,

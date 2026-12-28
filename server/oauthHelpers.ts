@@ -93,6 +93,10 @@ export function consumeOAuthState(
   );
 }
 
+function secretKeyForSession(sessionId: string): string {
+  return `figma_oauth_session:${sha256Hex(sessionId).slice(0, 32)}`;
+}
+
 export function saveFigmaSession(
   sessionId: string,
   accessToken: string,
@@ -113,12 +117,24 @@ export function saveFigmaSession(
     expiresInSeconds && expiresInSeconds > 0
       ? Math.min(expiresInSeconds * 1000, SESSION_TTL_MS)
       : SESSION_TTL_MS;
-  sessions.set(sessionId, {
+  const entry: SessionEntry = {
     accessToken,
     refreshToken,
     user,
     expiresAt: now + ttlMs,
-  });
+  };
+  sessions.set(sessionId, entry);
+
+  // Best-effort encrypted persistence so OAuth survives restarts without plaintext secrets on disk.
+  void import('@/src/server/db/secrets')
+    .then(({ saveEncryptedSecret }) =>
+      saveEncryptedSecret(
+        secretKeyForSession(sessionId),
+        JSON.stringify(entry),
+        new Date(entry.expiresAt).toISOString(),
+      ),
+    )
+    .catch(() => {});
 }
 
 export function getFigmaSession(sessionId: string | undefined): SessionEntry | null {
@@ -127,13 +143,42 @@ export function getFigmaSession(sessionId: string | undefined): SessionEntry | n
   if (!entry) return null;
   if (entry.expiresAt <= Date.now()) {
     sessions.delete(sessionId);
+    void import('@/src/server/db/secrets')
+      .then(({ deleteEncryptedSecret }) => deleteEncryptedSecret(secretKeyForSession(sessionId)))
+      .catch(() => {});
     return null;
   }
   return entry;
 }
 
+export async function getFigmaSessionAsync(
+  sessionId: string | undefined,
+): Promise<SessionEntry | null> {
+  const cached = getFigmaSession(sessionId);
+  if (cached) return cached;
+  if (!sessionId) return null;
+
+  try {
+    const { readEncryptedSecret } = await import('@/src/server/db/secrets');
+    const raw = await readEncryptedSecret(secretKeyForSession(sessionId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as SessionEntry;
+    if (!parsed || typeof parsed.accessToken !== 'string' || parsed.expiresAt <= Date.now()) {
+      return null;
+    }
+    sessions.set(sessionId, parsed);
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
 export function deleteFigmaSession(sessionId: string | undefined): void {
-  if (sessionId) sessions.delete(sessionId);
+  if (!sessionId) return;
+  sessions.delete(sessionId);
+  void import('@/src/server/db/secrets')
+    .then(({ deleteEncryptedSecret }) => deleteEncryptedSecret(secretKeyForSession(sessionId)))
+    .catch(() => {});
 }
 
 export function renderOAuthCallbackHtml(

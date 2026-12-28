@@ -3,30 +3,40 @@ import { runAutomatedFlow } from '@/server/siteCapture';
 import { assertSafeExternalUrl } from '@/server/urlSafety';
 import { parseComparisonUrl } from '@/src/engine/figmaUrl';
 import { validateFlowSteps } from '@/src/engine/flowHelpers';
-import { apiError, safeErrorMessage } from '@/src/server/api/response';
+import { apiError, safeErrorMessage, zodErrorResponse } from '@/src/server/api/response';
+import { getBrowserJobQueue, JobQueueError } from '@/src/server/jobs/jobQueue';
 import { assertSafeAuthConfig, normalizeAuthConfig } from '@/src/server/security/authConfig';
+import { getWorkspaceKey, guardApiRequest } from '@/src/server/security/requestGuard';
+import {
+  flowRunSchema,
+  MAX_STANDARD_JSON_BYTES,
+  parseJsonBodyWithLimit,
+} from '@/src/server/validation/apiSchemas';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
-  const body = (await req.json().catch(() => ({}))) as {
-    baseUrl?: unknown;
-    width?: unknown;
-    height?: unknown;
-    steps?: unknown;
-    auth?: unknown;
-  };
+  const denied = guardApiRequest(req);
+  if (denied) return denied;
 
-  const rawBaseUrl = typeof body.baseUrl === 'string' ? body.baseUrl.trim() : '';
-  const parsed = parseComparisonUrl(rawBaseUrl);
+  const rawBody = await parseJsonBodyWithLimit(req, MAX_STANDARD_JSON_BYTES);
+  if (!rawBody.ok) return rawBody.response;
+
+  const parsedInput = flowRunSchema.safeParse(rawBody.data);
+  if (!parsedInput.success) return zodErrorResponse(parsedInput.error);
+
+  const { baseUrl, width, height, steps, auth: rawAuth } = parsedInput.data;
+  const parsed = parseComparisonUrl(baseUrl);
   if (!parsed.valid || !parsed.normalizedUrl) {
-    return apiError(parsed.error || 'Enter a valid starting website URL.');
+    return apiError(parsed.error || 'Enter a valid starting website URL.', {
+      code: 'VALIDATION_ERROR',
+    });
   }
 
-  const validation = validateFlowSteps(body.steps);
+  const validation = validateFlowSteps(steps);
   if (validation.ok === false) {
-    return apiError(validation.error);
+    return apiError(validation.error, { code: 'VALIDATION_ERROR' });
   }
 
   try {
@@ -38,19 +48,40 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const auth = normalizeAuthConfig(body.auth);
+    const auth = normalizeAuthConfig(rawAuth);
     await assertSafeAuthConfig(auth);
 
-    const result = await runAutomatedFlow({
-      baseUrl: safeBase.toString(),
-      width: typeof body.width === 'number' ? body.width : 1280,
-      height: typeof body.height === 'number' ? body.height : 760,
-      steps: validation.steps,
-      auth,
-    });
+    const queue = getBrowserJobQueue();
+    const { jobId, promise } = queue.enqueue(
+      {
+        kind: 'flow',
+        workspaceKey: getWorkspaceKey(req),
+        targetUrl: safeBase.toString(),
+        timeoutMs: 90_000,
+      },
+      async (ctx) => {
+        ctx.reportProgress(15);
+        const res = await runAutomatedFlow({
+          baseUrl: safeBase.toString(),
+          width: width ?? 1280,
+          height: height ?? 760,
+          steps: validation.steps,
+          auth,
+        });
+        ctx.reportProgress(95);
+        return res;
+      },
+    );
 
-    return NextResponse.json(result, { status: result.ok ? 200 : 422 });
+    const result = await promise;
+    return NextResponse.json({ ...result, jobId }, { status: result.ok ? 200 : 422 });
   } catch (err) {
-    return apiError(safeErrorMessage(err, 'Unable to execute automated flow.'));
+    if (err instanceof JobQueueError) {
+      return apiError(err.message, { status: err.status, code: err.code });
+    }
+    return apiError(safeErrorMessage(err, 'Unable to execute automated flow.'), {
+      status: 400,
+      code: 'UPSTREAM_ERROR',
+    });
   }
 }

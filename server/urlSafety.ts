@@ -80,6 +80,14 @@ export async function assertSafeExternalUrl(rawUrl: string): Promise<URL> {
     throw new Error('Only http:// and https:// URLs are allowed.');
   }
   const hostname = normalizeHostname(parsed.hostname);
+  if (!hostname) {
+    throw new Error('URL hostname is missing.');
+  }
+
+  // Reject embedded credentials (user:pass@host) to avoid credential-confusion SSRF tricks
+  if ((parsed.username || parsed.password) && !isLoopbackHost(hostname)) {
+    throw new Error('URLs with embedded credentials are not allowed.');
+  }
 
   if (isLoopbackHost(hostname)) {
     if (!isLocalTargetsEnabled()) {
@@ -128,6 +136,20 @@ export async function assertSafeExternalUrl(rawUrl: string): Promise<URL> {
     }
   }
   return parsed;
+}
+
+/**
+ * Checks whether a browser navigation target (including redirects) is safe to load.
+ * Allows `about:blank` for initial empty tab setup; validates all other URLs strictly.
+ */
+export async function isSafeNavigationUrl(rawUrl: string): Promise<boolean> {
+  if (!rawUrl || rawUrl === 'about:blank') return true;
+  try {
+    await assertSafeExternalUrl(rawUrl);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function isAllowedFigmaImageHost(rawUrl: string): boolean {

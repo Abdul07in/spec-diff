@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { assertSafeExternalUrl } from './urlSafety';
+import { assertSafeExternalUrl, isSafeNavigationUrl } from './urlSafety';
 import {
   clampFullPageDimensions,
   sanitizeFlowStepForLog,
@@ -198,6 +198,65 @@ export class CdpSession {
   }
 }
 
+const gBrowser = globalThis as typeof globalThis & {
+  __specdiffActiveBrowserCleanups?: Set<() => Promise<void>>;
+  __specdiffSandboxWarned?: boolean;
+};
+
+function getCleanupRegistry(): Set<() => Promise<void>> {
+  if (!gBrowser.__specdiffActiveBrowserCleanups) {
+    gBrowser.__specdiffActiveBrowserCleanups = new Set();
+  }
+  return gBrowser.__specdiffActiveBrowserCleanups;
+}
+
+/**
+ * Resolves Chromium sandbox and TLS flags with least-privilege defaults:
+ * - Keeps Chromium sandboxing ON wherever the platform supports it.
+ * - Falls back to --no-sandbox only on explicit CHROME_NO_SANDBOX=true or Linux root containers.
+ * - Enforces strict TLS unless ALLOW_INSECURE_TLS=true (for self-signed local dev certs).
+ */
+export function resolveChromiumSecurityFlags(
+  platform: NodeJS.Platform = process.platform,
+  env: NodeJS.ProcessEnv = process.env,
+  uid: number | undefined = typeof process.getuid === 'function' ? process.getuid() : undefined,
+): string[] {
+  const flags: string[] = [];
+  const forceNoSandbox = env['CHROME_NO_SANDBOX']?.trim().toLowerCase() === 'true';
+  const allowInsecureTls = env['ALLOW_INSECURE_TLS']?.trim().toLowerCase() === 'true';
+  const isLinuxRoot = platform === 'linux' && uid === 0;
+
+  if (forceNoSandbox || isLinuxRoot) {
+    flags.push('--no-sandbox');
+    if (platform === 'linux') {
+      flags.push('--disable-setuid-sandbox');
+    }
+    if (!gBrowser.__specdiffSandboxWarned && env['NODE_ENV'] !== 'test') {
+      gBrowser.__specdiffSandboxWarned = true;
+      console.warn(
+        `[SpecDiff] Chromium sandbox disabled (${forceNoSandbox ? 'CHROME_NO_SANDBOX=true' : 'Linux root uid=0'}). Run as a non-root user for full sandbox isolation.`,
+      );
+    }
+  }
+
+  if (allowInsecureTls) {
+    flags.push('--ignore-certificate-errors');
+  }
+
+  return flags;
+}
+
+/**
+ * Closes all active headless browser sessions and terminates child processes.
+ * Safe to invoke multiple times during graceful shutdown.
+ */
+export async function shutdownAllBrowserSessions(): Promise<void> {
+  const reg = getCleanupRegistry();
+  const tasks = Array.from(reg);
+  reg.clear();
+  await Promise.allSettled(tasks.map((fn) => fn()));
+}
+
 export async function launchBrowserSession(
   binary: string,
   width: number,
@@ -210,7 +269,7 @@ export async function launchBrowserSession(
   await fs.mkdir(userDataDir, { recursive: true });
 
   const args = [
-    '--no-sandbox',
+    ...resolveChromiumSecurityFlags(),
     '--disable-gpu',
     '--disable-dev-shm-usage',
     '--disable-extensions',
@@ -219,9 +278,12 @@ export async function launchBrowserSession(
     '--disable-default-apps',
     '--hide-scrollbars',
     '--mute-audio',
-    '--ignore-certificate-errors',
     '--no-first-run',
+    '--no-default-browser-check',
+    '--disable-file-system',
+    '--disable-notifications',
     '--remote-debugging-port=0',
+    '--remote-debugging-address=127.0.0.1',
     `--window-size=${width},${height}`,
     `--user-data-dir=${userDataDir}`,
     'about:blank',
@@ -257,7 +319,11 @@ export async function launchBrowserSession(
   });
 
   let session: CdpSession | null = null;
+  let cleanedUp = false;
   const cleanup = async () => {
+    if (cleanedUp) return;
+    cleanedUp = true;
+    getCleanupRegistry().delete(cleanup);
     session?.close();
     if (proc.exitCode === null && !proc.killed) {
       proc.kill('SIGTERM');
@@ -278,6 +344,7 @@ export async function launchBrowserSession(
     }
     await fs.rm(userDataDir, { recursive: true, force: true }).catch(() => {});
   };
+  getCleanupRegistry().add(cleanup);
 
   try {
     const targetsRes = await fetch(`http://127.0.0.1:${debugPort}/json/list`);
@@ -294,6 +361,34 @@ export async function launchBrowserSession(
     await session.send('Page.enable');
     await session.send('Network.enable');
     await session.send('Runtime.enable');
+
+    // Intercept Document navigations and HTTP redirects inside Chromium so DNS rebinding
+    // or 30x redirects cannot steer headless Chrome to metadata/private/internal hosts.
+    await session
+      .send('Fetch.enable', {
+        patterns: [{ resourceType: 'Document', requestStage: 'Request' }],
+      })
+      .catch(() => {});
+
+    session.on('Fetch.requestPaused', (params) => {
+      const requestId = typeof params['requestId'] === 'string' ? params['requestId'] : '';
+      const requestObj = params['request'] as { url?: string } | undefined;
+      const targetUrl = typeof requestObj?.url === 'string' ? requestObj.url : '';
+      if (!requestId) return;
+
+      void (async () => {
+        const safe = await isSafeNavigationUrl(targetUrl);
+        if (!session) return;
+        if (safe) {
+          await session.send('Fetch.continueRequest', { requestId }).catch(() => {});
+        } else {
+          await session
+            .send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' })
+            .catch(() => {});
+        }
+      })();
+    });
+
     await session.send('Emulation.setDeviceMetricsOverride', {
       width,
       height,
@@ -324,6 +419,9 @@ export async function navigateSafe(
   const currentUrl = await session
     .evaluate<string>('window.location.href', 4000)
     .catch(() => safe.toString());
+  if (currentUrl && currentUrl !== 'about:blank') {
+    await assertSafeExternalUrl(currentUrl);
+  }
   return currentUrl || safe.toString();
 }
 

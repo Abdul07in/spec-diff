@@ -1,18 +1,37 @@
 import { NextRequest } from 'next/server';
 import { checkFrameability, extractTitle } from '@/server/urlSafety';
 import { parseComparisonUrl } from '@/src/engine/figmaUrl';
-import { apiError, apiSuccess, safeErrorMessage } from '@/src/server/api/response';
+import {
+  apiError,
+  apiSuccess,
+  safeErrorMessage,
+  zodErrorResponse,
+} from '@/src/server/api/response';
+import { guardApiRequest } from '@/src/server/security/requestGuard';
 import { resolveSafeRedirectUrl } from '@/src/server/security/safeFetch';
+import { readStreamTextPrefix } from '@/src/server/security/streamDownload';
+import {
+  MAX_STANDARD_JSON_BYTES,
+  parseJsonBodyWithLimit,
+  siteCheckSchema,
+} from '@/src/server/validation/apiSchemas';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
-  const body = (await req.json().catch(() => ({}))) as { url?: unknown };
-  const rawUrl = typeof body.url === 'string' ? body.url.trim() : '';
-  const parsedCheck = parseComparisonUrl(rawUrl);
+  const denied = guardApiRequest(req);
+  if (denied) return denied;
+
+  const rawBody = await parseJsonBodyWithLimit(req, MAX_STANDARD_JSON_BYTES);
+  if (!rawBody.ok) return rawBody.response;
+
+  const parsedInput = siteCheckSchema.safeParse(rawBody.data);
+  if (!parsedInput.success) return zodErrorResponse(parsedInput.error);
+
+  const parsedCheck = parseComparisonUrl(parsedInput.data.url);
   if (!parsedCheck.valid || !parsedCheck.normalizedUrl) {
-    return apiError(parsedCheck.error || 'Invalid URL.');
+    return apiError(parsedCheck.error || 'Invalid URL.', { code: 'VALIDATION_ERROR' });
   }
 
   const start = Date.now();
@@ -37,7 +56,8 @@ export async function POST(req: NextRequest) {
 
     if (!response) {
       return apiError('No response received from target URL.', {
-        status: 500,
+        status: 502,
+        code: 'UPSTREAM_ERROR',
         extra: { url: parsedCheck.normalizedUrl, frameable: false, isFigmaMake },
       });
     }
@@ -46,17 +66,8 @@ export async function POST(req: NextRequest) {
     let title: string | undefined;
     const contentType = response.headers.get('content-type') || '';
     if (contentType.includes('text/html') && response.body) {
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let collected = '';
-      while (collected.length < 65536) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        collected += decoder.decode(value, { stream: true });
-        if (collected.includes('</title>') || collected.includes('</head>')) break;
-      }
-      reader.cancel().catch(() => {});
-      title = extractTitle(collected);
+      const htmlPrefix = await readStreamTextPrefix(response, 65_536);
+      title = extractTitle(htmlPrefix);
     }
 
     return apiSuccess({
@@ -70,6 +81,8 @@ export async function POST(req: NextRequest) {
     });
   } catch (err) {
     return apiError(safeErrorMessage(err, 'Unable to reach hosted website URL.'), {
+      status: 400,
+      code: 'UPSTREAM_ERROR',
       extra: { url: parsedCheck.normalizedUrl, frameable: false, isFigmaMake },
     });
   }

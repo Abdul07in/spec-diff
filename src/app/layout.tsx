@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { IBM_Plex_Mono, Inter, Space_Grotesk } from 'next/font/google';
+import Script from 'next/script';
 import { AppProviders } from '@/src/providers/app-providers';
 import { serverEnv } from '@/src/server/env';
 import '@/src/index.css';
@@ -114,12 +115,17 @@ export default function RootLayout({
       suppressHydrationWarning
         className={`${inter.variable} ${spaceGrotesk.variable} ${ibmPlexMono.variable}`}
     >
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
-      </head>
+      <head />
       <body>
-        <script
+        <Script
+          id="specdiff-theme-init"
+          strategy="beforeInteractive"
+          dangerouslySetInnerHTML={{ __html: themeInitScript }}
+        />
+        <Script
+          id="specdiff-jsonld"
           type="application/ld+json"
+          strategy="afterInteractive"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
         <AppProviders>{children}</AppProviders>

@@ -88,6 +88,14 @@ export async function closeLiveSession(sessionId: string): Promise<void> {
   await entry.cleanup().catch(() => {});
 }
 
+export async function closeAllLiveSessions(): Promise<void> {
+  const reg = g.__specDiffLiveSessions;
+  if (!reg) return;
+  const entries = Array.from(reg.values());
+  reg.clear();
+  await Promise.allSettled(entries.map((entry) => entry.cleanup()));
+}
+
 function clampViewport(width?: number, height?: number): { width: number; height: number } {
   const w = Number(width);
   const h = Number(height);

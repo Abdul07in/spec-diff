@@ -10,15 +10,40 @@ export function PwaManager() {
   useEffect(() => {
     if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
 
+    const host = window.location.hostname;
+    const isDevEnvironment =
+      process.env.NODE_ENV !== 'production' ||
+      host.startsWith('ais-dev-') ||
+      host === 'localhost' ||
+      host === '127.0.0.1';
+
+    if (isDevEnvironment) {
+      // Never serve cached HTML/chunk manifests during dev or preview restarts.
+      navigator.serviceWorker
+        .getRegistrations()
+        .then((regs) => Promise.all(regs.map((r) => r.unregister())))
+        .catch(() => {});
+      if ('caches' in window) {
+        caches
+          .keys()
+          .then((keys) =>
+            Promise.all(
+              keys.filter((key) => key.startsWith('specdiff-shell-')).map((key) => caches.delete(key)),
+            ),
+          )
+          .catch(() => {});
+      }
+      return;
+    }
+
     const register = () => {
-      // Proactively remove legacy caches that may hold stale Next.js/Turbopack chunks
       if ('caches' in window) {
         caches
           .keys()
           .then((keys) =>
             Promise.all(
               keys
-                .filter((key) => key.startsWith('specdiff-shell-') && key !== 'specdiff-shell-v2')
+                .filter((key) => key.startsWith('specdiff-shell-') && key !== 'specdiff-shell-v3')
                 .map((key) => caches.delete(key)),
             ),
           )
