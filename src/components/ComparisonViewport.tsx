@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { PointerEvent as ReactPointerEvent, KeyboardEvent as ReactKeyboardEvent } from 'react';
+import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import {
   AlertTriangle,
   Ban,
@@ -8,7 +8,6 @@ import {
   ImageUp,
   Loader2,
   Monitor,
-  MoveHorizontal,
   Smartphone,
   Tablet,
   XCircle,
@@ -21,6 +20,12 @@ import { Progress } from '@/src/components/ui/progress';
 import { Tabs, TabsList, TabsTrigger } from '@/src/components/ui/tabs';
 import { cn } from '@/src/lib/utils';
 import { InfiniteCanvas } from './InfiniteCanvas';
+import {
+  DiffScanlineOverlay,
+  SplitDividerHandle,
+  SplitStageHeader,
+  useSplitDrag,
+} from './shared/ComparisonPrimitives';
 import type {
   CaptureJob,
   ComparisonMode,
@@ -54,6 +59,7 @@ interface ComparisonViewportProps {
   onZoomChange?: (zoom: number) => void;
   focusMode?: boolean;
   onToggleFocusMode?: () => void;
+  hudStart?: ReactNode;
 }
 
 function severityStroke(sev: DiffRegion['severity']): string {
@@ -87,9 +93,11 @@ export function ComparisonViewport({
   onZoomChange,
   focusMode = false,
   onToggleFocusMode,
+  hudStart,
 }: ComparisonViewportProps) {
   const [sliderPos, setSliderPos] = useState(50);
   const [draggingSlider, setDraggingSlider] = useState(false);
+  const [sliderInteracted, setSliderInteracted] = useState(false);
   const sliderContainerRef = useRef<HTMLDivElement | null>(null);
   const [liveViewport, setLiveViewport] = useState<'full' | 'tablet' | 'mobile'>('full');
   const baseScrollRef = useRef<HTMLDivElement | null>(null);
@@ -122,6 +130,7 @@ export function ComparisonViewport({
 
   useEffect(() => {
     setSliderPos(50);
+    setSliderInteracted(false);
     setDraftMask(null);
   }, [run.id]);
 
@@ -133,27 +142,12 @@ export function ComparisonViewport({
     setSliderPos(Math.max(0, Math.min(100, pct)));
   };
 
-  useEffect(() => {
-    if (!draggingSlider) return;
-    const onMove = (e: PointerEvent) => updateSliderFromClientX(e.clientX);
-    const onUp = () => setDraggingSlider(false);
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-    return () => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-    };
-  }, [draggingSlider]);
-
-  const handleSliderKeyDown = (e: ReactKeyboardEvent<HTMLButtonElement>) => {
-    if (e.key === 'ArrowLeft') {
-      e.preventDefault();
-      setSliderPos((p) => Math.max(0, p - 4));
-    } else if (e.key === 'ArrowRight') {
-      e.preventDefault();
-      setSliderPos((p) => Math.min(100, p + 4));
-    }
-  };
+  useSplitDrag({
+    dragging: draggingSlider,
+    containerRef: sliderContainerRef,
+    onChange: setSliderPos,
+    onStop: () => setDraggingSlider(false),
+  });
 
   const toCanvasCoords = (clientX: number, clientY: number) => {
     const el = maskSurfaceRef.current;
@@ -242,7 +236,7 @@ export function ComparisonViewport({
             return (
               <g
                 key={r.id}
-                className="pointer-events-auto cursor-pointer"
+                className="pointer-events-auto cursor-pointer transition-opacity duration-150 hover:opacity-100"
                 onClick={(ev) => {
                   ev.stopPropagation();
                   onSelectRegion(isSelected ? null : r.id);
@@ -253,10 +247,11 @@ export function ComparisonViewport({
                   y={Math.max(0, r.y - pad)}
                   width={Math.min(run.width, r.width + pad * 2)}
                   height={Math.min(run.height, r.height + pad * 2)}
-                  fill={isSelected ? `${stroke}24` : `${stroke}0F`}
+                  fill={isSelected ? `${stroke}26` : `${stroke}10`}
                   stroke={stroke}
                   strokeWidth={strokeW}
                   rx={3}
+                  className="transition-[fill,stroke-width] duration-150"
                 />
                 <rect
                   x={Math.max(0, r.x - pad)}
@@ -512,8 +507,9 @@ export function ComparisonViewport({
       onZoomChange={onZoomChange}
       focusMode={focusMode}
       onToggleFocusMode={onToggleFocusMode}
+      hudStart={hudStart}
       fitPadding={32}
-      minHeightClass="min-h-[460px]"
+      minHeightClass="min-h-[380px] sm:min-h-[420px]"
       contentClassName="p-6 sm:p-10 pb-20"
     >
       {jobRunning && activeJob && (
@@ -573,7 +569,8 @@ export function ComparisonViewport({
 
       {mode === 'side-by-side' && (
         <div
-          className="grid grid-cols-1 md:grid-cols-2 gap-5 items-start mx-auto"
+          key={`sbs-${run.id}`}
+          className="animate-compare-view-in grid grid-cols-1 md:grid-cols-2 gap-5 items-start mx-auto"
           style={{ width: `${Math.min(Math.max(run.width * 1.15, 920), 1600)}px` }}
         >
           <Card className="gap-0 overflow-hidden">
@@ -708,21 +705,18 @@ export function ComparisonViewport({
       )}
 
       {mode === 'slider' && (
-        <div className="flex flex-col items-center">
-          <div
-            className="mb-2.5 flex flex-wrap w-full items-center justify-between gap-2 text-xs text-muted-foreground"
-            style={{ maxWidth: `${scaledMaxWidth}px` }}
-          >
-            <span className="truncate min-w-0 max-w-[40%]">Left: {run.baselineMeta.name}</span>
-            <Badge variant="outline" className="font-mono tabular-nums shrink-0">
-              Split {Math.round(sliderPos)}%
-            </Badge>
-            <span className="truncate min-w-0 max-w-[40%] text-right">Right: {run.actualMeta.name}</span>
-          </div>
+        <div key={`slider-${run.id}`} className="animate-compare-view-in flex flex-col items-center">
+          <SplitStageHeader
+            leftLabel={run.baselineMeta.name}
+            rightLabel={run.actualMeta.name}
+            positionPct={sliderPos}
+            maxWidth={scaledMaxWidth}
+          />
           <div
             ref={sliderContainerRef}
             onPointerDown={(e) => {
               if (drawMaskMode) return;
+              setSliderInteracted(true);
               updateSliderFromClientX(e.clientX);
               setDraggingSlider(true);
             }}
@@ -757,35 +751,21 @@ export function ComparisonViewport({
 
               {renderRegionOverlays()}
 
-              <div
-                className="absolute top-0 bottom-0 w-0.5 bg-primary pointer-events-none"
-                style={{ left: `${sliderPos}%` }}
+              <SplitDividerHandle
+                positionPct={sliderPos}
+                ariaLabel="Adjust split comparison divider"
+                interacted={sliderInteracted}
+                onInteract={() => setSliderInteracted(true)}
+                onChange={setSliderPos}
+                onPointerDown={() => setDraggingSlider(true)}
               />
-              <Button
-                type="button"
-                size="icon"
-                aria-label="Adjust split comparison divider"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.round(sliderPos)}
-                role="slider"
-                onKeyDown={handleSliderKeyDown}
-                onPointerDown={(e) => {
-                  e.stopPropagation();
-                  setDraggingSlider(true);
-                }}
-                style={{ left: `${sliderPos}%` }}
-                className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-md cursor-ew-resize"
-              >
-                <MoveHorizontal className="size-4" aria-hidden="true" />
-              </Button>
             </div>
           </div>
         </div>
       )}
 
       {mode === 'overlay' && (
-        <div className="flex flex-col items-center">
+        <div key={`overlay-${run.id}`} className="animate-compare-view-in flex flex-col items-center">
           <div
             className="mb-2.5 flex flex-wrap w-full items-center justify-between gap-2 text-xs text-muted-foreground"
             style={{ maxWidth: `${scaledMaxWidth}px` }}
@@ -831,7 +811,7 @@ export function ComparisonViewport({
       )}
 
       {mode === 'diff' && (
-        <div className="flex flex-col items-center">
+        <div key={`diff-${run.id}`} className="animate-compare-view-in flex flex-col items-center">
           <div
             className="mb-2.5 flex flex-wrap w-full items-center justify-between gap-2 text-xs text-muted-foreground"
             style={{ maxWidth: `${scaledMaxWidth}px` }}
@@ -873,6 +853,7 @@ export function ComparisonViewport({
                 Computing pixel diff map...
               </div>
             )}
+            {diffDataUrl && <DiffScanlineOverlay sweepKey={`scan-${run.id}-${mode}`} />}
             {renderRegionOverlays()}
           </div>
         </div>

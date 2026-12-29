@@ -1646,6 +1646,46 @@ export default function App({
     });
   };
 
+  const enteredFullscreenRef = useRef(false);
+
+  const applyFocusMode = useCallback(
+    (next: boolean) => {
+      setFocusMode(next);
+      if (typeof document === 'undefined') return;
+      if (next) {
+        if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+          document.documentElement
+            .requestFullscreen()
+            .then(() => {
+              enteredFullscreenRef.current = true;
+            })
+            .catch(() => {
+              enteredFullscreenRef.current = false;
+            });
+        }
+      } else if (document.fullscreenElement && document.exitFullscreen) {
+        enteredFullscreenRef.current = false;
+        document.exitFullscreen().catch(() => {});
+      }
+    },
+    [setFocusMode],
+  );
+
+  const toggleFocusMode = useCallback(() => {
+    applyFocusMode(!focusMode);
+  }, [applyFocusMode, focusMode]);
+
+  useEffect(() => {
+    const onFullscreenChange = () => {
+      if (!document.fullscreenElement && enteredFullscreenRef.current) {
+        enteredFullscreenRef.current = false;
+        setFocusMode(false);
+      }
+    };
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', onFullscreenChange);
+  }, [setFocusMode]);
+
   // Global keyboard shortcuts: Cmd/Ctrl+K (or '/') opens Search; 1-4/B/M/R control Compare view
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -1674,11 +1714,11 @@ export default function App({
       }
       if (e.key === '\\') {
         e.preventDefault();
-        setFocusMode((v) => !v);
+        toggleFocusMode();
         return;
       }
       if (e.key === 'Escape' && focusMode) {
-        setFocusMode(false);
+        applyFocusMode(false);
         return;
       }
       if (activeTab !== 'compare' || !activeRun) return;
@@ -1892,7 +1932,7 @@ export default function App({
               type="button"
               variant="ghost"
               size="icon-sm"
-              onClick={() => setFocusMode((v) => !v)}
+              onClick={toggleFocusMode}
               aria-label="Expand workspace focus mode"
               title="Focus canvas (\\)"
               data-testid="header-focus-button"
@@ -1936,7 +1976,7 @@ export default function App({
         {focusMode && (activeTab !== 'compare' || !activeRun) && activeTab !== 'xray' && (
           <button
             type="button"
-            onClick={() => setFocusMode(false)}
+            onClick={() => applyFocusMode(false)}
             data-testid="exit-focus-pill"
             className="fixed top-3 right-4 z-40 inline-flex items-center gap-1.5 rounded-lg border border-border bg-card/95 px-3 py-1.5 text-xs font-medium text-foreground shadow-md backdrop-blur-sm hover:bg-muted transition-colors cursor-pointer no-print"
           >
@@ -2027,7 +2067,7 @@ export default function App({
               initialUrl={xrayTarget?.url}
               focusSelector={xrayTarget?.selector}
               focusMode={focusMode}
-              onToggleFocusMode={() => setFocusMode((v) => !v)}
+              onToggleFocusMode={toggleFocusMode}
             />
           </main>
         ) : activeTab === 'history' ? (
@@ -2165,7 +2205,7 @@ export default function App({
             activeJob={activeJobsByRunId[activeRun.id]}
             onCancelCaptureJob={handleCancelCaptureJob}
             focusMode={focusMode}
-            onToggleFocusMode={() => setFocusMode((v) => !v)}
+            onToggleFocusMode={toggleFocusMode}
           />
         ) : activeTab === 'report' ? (
           <main className="flex-1 overflow-y-auto">

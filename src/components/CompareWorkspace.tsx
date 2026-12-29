@@ -35,7 +35,9 @@ import {
 } from '@/src/components/ui/tooltip';
 import { cn } from '@/src/lib/utils';
 import { ComparisonViewport } from './ComparisonViewport';
+import { CompareStatusStrip } from './CompareStatusStrip';
 import { InspectorRail, type RegionAnnotationPatch } from './InspectorRail';
+import { ComparisonModeSwitcher } from './shared/ComparisonPrimitives';
 import {
   HIGHLIGHT_COLORS,
   type CaptureJob,
@@ -143,37 +145,108 @@ export function CompareWorkspace({
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const isTallPage = run.captureMode === 'full-page' || run.height > run.width * 1.15;
 
+  const selectedRegion = selectedRegionId
+    ? run.regions.find((r) => r.id === selectedRegionId) ?? null
+    : null;
+
+  const focusHudControls = focusMode ? (
+    <>
+      <div
+        role="group"
+        aria-label="Comparison view mode"
+        className="flex items-center gap-0.5 rounded-md bg-muted/80 p-0.5"
+      >
+        {MODE_OPTIONS.map((opt) => {
+          const Icon = opt.icon;
+          const active = mode === opt.id;
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              aria-pressed={active}
+              aria-label={opt.label}
+              title={opt.label}
+              onClick={() => onChangeMode(opt.id)}
+              className={cn(
+                'inline-flex h-6 items-center gap-1 rounded px-1.5 text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap',
+                active
+                  ? 'bg-card text-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="hidden md:inline">{opt.shortLabel}</span>
+            </button>
+          );
+        })}
+      </div>
+      <span className="mx-0.5 h-4 w-px bg-border shrink-0" aria-hidden="true" />
+      <button
+        type="button"
+        aria-pressed={showBoxes}
+        aria-label="Toggle difference boxes"
+        title="Toggle difference boxes (B)"
+        onClick={() => onChangeShowBoxes(!showBoxes)}
+        className={cn(
+          'inline-flex size-7 items-center justify-center rounded-md transition-colors cursor-pointer shrink-0',
+          showBoxes
+            ? 'bg-accent text-accent-foreground'
+            : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+        )}
+      >
+        <BoxSelect className="size-3.5" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        aria-pressed={diffOptions.ignoreAntialiasing}
+        aria-label="AA Skip — ignore anti-aliasing"
+        title="AA Skip — ignore anti-aliasing"
+        onClick={() =>
+          onChangeDiffOptions((prev) => ({
+            ...prev,
+            ignoreAntialiasing: !prev.ignoreAntialiasing,
+          }))
+        }
+        className={cn(
+          'inline-flex size-7 items-center justify-center rounded-md transition-colors cursor-pointer shrink-0',
+          diffOptions.ignoreAntialiasing
+            ? 'bg-accent text-accent-foreground'
+            : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+        )}
+      >
+        <Sparkles className="size-3.5" aria-hidden="true" />
+      </button>
+      {!run.isLiveFrame && (
+        <button
+          type="button"
+          aria-pressed={drawMaskMode}
+          aria-label="Mask Tool — draw ignore mask"
+          title="Mask Tool — draw ignore mask (M)"
+          onClick={() => onChangeDrawMaskMode(!drawMaskMode)}
+          className={cn(
+            'inline-flex size-7 items-center justify-center rounded-md transition-colors cursor-pointer shrink-0',
+            drawMaskMode
+              ? 'bg-primary text-primary-foreground'
+              : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+          )}
+        >
+          <SquareDashedMousePointer className="size-3.5" aria-hidden="true" />
+        </button>
+      )}
+    </>
+  ) : undefined;
+
   return (
     <TooltipProvider>
+      {!focusMode && (
       <div className="sticky top-14 z-20 bg-card border-b border-border px-3 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 shrink-0">
-        <div
-          role="group"
-          aria-label="Comparison view mode"
-          className="grid w-full grid-cols-4 sm:inline-flex sm:w-fit items-center rounded-md bg-muted p-0.5 text-muted-foreground min-w-0"
-        >
-          {MODE_OPTIONS.map((opt) => {
-            const Icon = opt.icon;
-            const active = mode === opt.id;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => onChangeMode(opt.id)}
-                className={cn(
-                  'inline-flex items-center justify-center gap-1.5 rounded-sm px-1.5 sm:px-2.5 py-1 text-[11px] sm:text-xs font-medium whitespace-nowrap transition-colors outline-none cursor-pointer focus-visible:ring-2 focus-visible:ring-ring/50',
-                  active
-                    ? 'bg-card text-foreground shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-                <span className="sm:hidden truncate">{opt.shortLabel}</span>
-                <span className="hidden sm:inline">{opt.label}</span>
-              </button>
-            );
-          })}
-        </div>
+        <ComparisonModeSwitcher
+          options={MODE_OPTIONS}
+          value={mode}
+          onChange={onChangeMode}
+          ariaLabel="Comparison view mode"
+          className="w-full sm:w-auto sm:min-w-[404px] min-w-0"
+        />
 
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 w-full sm:w-auto">
           {mode === 'overlay' ? (
@@ -350,34 +423,47 @@ export function CompareWorkspace({
           </div>
         </div>
       </div>
+      )}
 
       <main className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
-        <ComparisonViewport
-          run={run}
-          diffDataUrl={diffDataUrl}
-          mode={mode}
-          zoom={zoom}
-          onZoomChange={(nextZoom) => onChangeZoom(() => Math.round(nextZoom * 100))}
-          overlayOpacity={overlayOpacity}
-          showBoxes={showBoxes}
-          showDiffInSideBySide={showDiffInSideBySide}
-          selectedRegionId={selectedRegionId}
-          onSelectRegion={onSelectRegion}
-          drawMaskMode={drawMaskMode}
-          onAddMask={onAddMask}
-          maskCount={run.masks.length}
-          computing={computing}
-          onOpenNewWithActualUpload={onOpenNewWithActualUpload}
-          siteCaptureAvailable={siteCaptureAvailable}
-          capturingLive={capturingLive}
-          onCaptureLiveRun={onCaptureLiveRun}
-          activeJob={activeJob}
-          onCancelCaptureJob={onCancelCaptureJob}
-          syncScroll={syncScroll}
-          fullPageCompact={fullPageCompact}
-          focusMode={focusMode}
-          onToggleFocusMode={onToggleFocusMode}
-        />
+        <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
+          <ComparisonViewport
+            run={run}
+            diffDataUrl={diffDataUrl}
+            mode={mode}
+            zoom={zoom}
+            onZoomChange={(nextZoom) => onChangeZoom(() => Math.round(nextZoom * 100))}
+            overlayOpacity={overlayOpacity}
+            showBoxes={showBoxes}
+            showDiffInSideBySide={showDiffInSideBySide}
+            selectedRegionId={selectedRegionId}
+            onSelectRegion={onSelectRegion}
+            drawMaskMode={drawMaskMode}
+            onAddMask={onAddMask}
+            maskCount={run.masks.length}
+            computing={computing}
+            onOpenNewWithActualUpload={onOpenNewWithActualUpload}
+            siteCaptureAvailable={siteCaptureAvailable}
+            capturingLive={capturingLive}
+            onCaptureLiveRun={onCaptureLiveRun}
+            activeJob={activeJob}
+            onCancelCaptureJob={onCancelCaptureJob}
+            syncScroll={syncScroll}
+            fullPageCompact={fullPageCompact}
+            focusMode={focusMode}
+            onToggleFocusMode={onToggleFocusMode}
+            hudStart={focusHudControls}
+          />
+          {!run.isLiveFrame && (
+            <CompareStatusStrip
+              run={run}
+              mode={mode}
+              selectedRegion={selectedRegion}
+              onSelectRegion={onSelectRegion}
+              onOpenInXRay={onOpenInXRay}
+            />
+          )}
+        </div>
         {!focusMode && (
           <InspectorRail
             run={run}

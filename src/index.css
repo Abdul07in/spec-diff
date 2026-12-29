@@ -174,6 +174,115 @@
   transform: translate3d(0, 0, 0);
 }
 
+@keyframes hero-settle {
+  from {
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes hero-fade-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes hero-stage-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.988);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes hero-scanline {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -10%, 0);
+  }
+  12% {
+    opacity: 0.9;
+  }
+  88% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 110%, 0);
+  }
+}
+
+@keyframes hero-handle-pulse {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0;
+    transform: scale(1.65);
+  }
+}
+
+@keyframes hero-overlay-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-hero-settle {
+  animation: hero-settle 560ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-hero-fade-rise {
+  animation: hero-fade-rise 560ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-hero-stage-in {
+  animation: hero-stage-in 680ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-hero-scanline {
+  animation: hero-scanline 1100ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-hero-handle-pulse {
+  animation: hero-handle-pulse 2.6s ease-out infinite;
+}
+
+.animate-hero-overlay-in {
+  animation: hero-overlay-in 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes compare-view-in {
+  from {
+    opacity: 0.25;
+    transform: translate3d(0, 6px, 0) scale(0.994);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-compare-view-in {
+  animation: compare-view-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 @media print {
   .no-print {
     display: none !important;
@@ -188,6 +297,18 @@
   [data-reveal],
   [data-reveal='hidden'],
   [data-reveal='visible'] {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .animate-hero-settle,
+  .animate-hero-fade-rise,
+  .animate-hero-stage-in,
+  .animate-hero-scanline,
+  .animate-hero-handle-pulse,
+  .animate-hero-overlay-in,
+  .animate-compare-view-in {
+    animation: none !important;
     opacity: 1 !important;
     transform: none !important;
   }

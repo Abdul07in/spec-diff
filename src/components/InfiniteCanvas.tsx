@@ -64,6 +64,8 @@ interface InfiniteCanvasProps {
   enableKeyboardShortcuts?: boolean;
   /** Show compact floating HUD at bottom-center. */
   showHud?: boolean;
+  /** Optional compact tool/mode controls rendered at the start of the hovering HUD (e.g., in Focus mode). */
+  hudStart?: ReactNode;
   /** Minimum height for the canvas viewport. */
   minHeightClass?: string;
 }
@@ -85,6 +87,7 @@ export function InfiniteCanvas({
   allowWheelPan = true,
   enableKeyboardShortcuts = true,
   showHud = true,
+  hudStart,
   minHeightClass = 'min-h-[420px]',
 }: InfiniteCanvasProps) {
   const internalViewportRef = useRef<HTMLDivElement | null>(null);
@@ -428,6 +431,12 @@ export function InfiniteCanvas({
           aria-label="Canvas navigation controls"
           className="pointer-events-auto absolute bottom-3.5 left-1/2 -translate-x-1/2 z-30 flex items-center gap-0.5 rounded-lg border border-border bg-card/95 px-1.5 py-1 shadow-md backdrop-blur-sm max-w-[calc(100%-1.5rem)] overflow-x-auto no-print"
         >
+          {hudStart && (
+            <>
+              <div className="flex items-center gap-1 shrink-0">{hudStart}</div>
+              <span className="mx-1 h-4 w-px bg-border shrink-0" aria-hidden="true" />
+            </>
+          )}
           {/* Tool switcher: Pointer vs Hand pan */}
           <button
             type="button"

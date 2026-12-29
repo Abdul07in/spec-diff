@@ -16,6 +16,8 @@ import {
   ImageUp,
   Layers,
   Link2,
+  ChevronLeft,
+  ChevronRight,
   Loader2,
   Minus,
   Play,
@@ -26,6 +28,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Square,
+  X,
 } from 'lucide-react';
 import { Alert, AlertDescription } from '@/src/components/ui/alert';
 import { Badge } from '@/src/components/ui/badge';
@@ -41,6 +44,14 @@ import { XRayBoxModel } from './XRayBoxModel';
 import { XRayDomTree } from './XRayDomTree';
 import { XRayOverlay } from './XRayOverlay';
 import { InfiniteCanvas } from '../InfiniteCanvas';
+import {
+  ComparisonModeSwitcher,
+  ComparisonStatusShell,
+  DiffScanlineOverlay,
+  SplitDividerHandle,
+  SplitStageHeader,
+  useSplitDrag,
+} from '../shared/ComparisonPrimitives';
 import { compareXRaySnapshots, type XRayDiffReport } from '@/src/utils/xrayDiff';
 import {
   buildCombinedSnippet,
@@ -169,6 +180,15 @@ export function XRayComparePanel({
   // View & overlay options (X-Ray selected by default!)
   const [viewMode, setViewMode] = useState<ComparisonMode>('side-by-side');
   const [sliderPos, setSliderPos] = useState(50);
+  const [draggingSlider, setDraggingSlider] = useState(false);
+  const [sliderInteracted, setSliderInteracted] = useState(false);
+  const sliderTrackRef = useRef<HTMLDivElement>(null);
+  useSplitDrag({
+    dragging: draggingSlider,
+    containerRef: sliderTrackRef,
+    onChange: setSliderPos,
+    onStop: () => setDraggingSlider(false),
+  });
   const [overlayOpacity, setOverlayOpacity] = useState(0.5);
   const [showXRay, setShowXRay] = useState(true);
   const [showDiffBoxes, setShowDiffBoxes] = useState(true);
@@ -1221,6 +1241,7 @@ export function XRayComparePanel({
   return (
     <div className="flex flex-1 min-h-0 flex-col bg-background lg:overflow-hidden">
       {/* Source setup bar */}
+      {!focusMode && (
       <div className="border-b border-border bg-card px-3 sm:px-6 py-2.5 space-y-2.5 shrink-0">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Tabs
@@ -1328,7 +1349,7 @@ export function XRayComparePanel({
                 disabled={isLiveMode}
                 placeholder="https://staging.example.com"
                 aria-label="Target website URL"
-                className="h-8 pl-14 font-mono text-xs"
+                className="h-8 pl-16 font-mono text-xs"
               />
             </div>
           </div>
@@ -1387,22 +1408,28 @@ export function XRayComparePanel({
           </div>
         )}
       </div>
+      )}
 
       {/* Main split workspace — strictly height-constrained on desktop so page never stretches */}
       <div className="flex flex-1 min-h-0 flex-col lg:flex-row lg:overflow-hidden">
         <div className="flex flex-1 min-h-[380px] lg:min-h-0 min-w-0 flex-col bg-muted/30 lg:overflow-hidden">
           {/* Options & View Mode bar — visible by default with X-Ray pre-selected */}
+          {!focusMode && (
           <div className="mx-3 sm:mx-4 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-2.5 py-1.5 shadow-xs shrink-0">
             <div className="flex flex-wrap items-center gap-2">
               {hasResult && !isLiveMode ? (
-                <Tabs value={viewMode} onValueChange={(v) => setViewMode(v as ComparisonMode)}>
-                  <TabsList className="h-8">
-                    <TabsTrigger value="side-by-side" className="text-xs h-7 px-2"><Columns2 className="size-3.5" />Split</TabsTrigger>
-                    <TabsTrigger value="slider" className="text-xs h-7 px-2"><SlidersHorizontal className="size-3.5" />Slider</TabsTrigger>
-                    <TabsTrigger value="overlay" className="text-xs h-7 px-2"><Layers className="size-3.5" />Overlay</TabsTrigger>
-                    <TabsTrigger value="diff" className="text-xs h-7 px-2"><ScanLine className="size-3.5" />Diff</TabsTrigger>
-                  </TabsList>
-                </Tabs>
+                <ComparisonModeSwitcher<ComparisonMode>
+                  options={[
+                    { id: 'side-by-side', label: 'Split', icon: Columns2 },
+                    { id: 'slider', label: 'Slider', icon: SlidersHorizontal },
+                    { id: 'overlay', label: 'Overlay', icon: Layers },
+                    { id: 'diff', label: 'Diff', icon: ScanLine },
+                  ]}
+                  value={viewMode}
+                  onChange={setViewMode}
+                  ariaLabel="X-Ray comparison view mode"
+                  className="min-w-[276px]"
+                />
               ) : isLiveMode ? (
                 <div className="flex items-center gap-2 px-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
                   <span className="inline-block size-2 rounded-full bg-emerald-500 animate-pulse" />
@@ -1464,6 +1491,7 @@ export function XRayComparePanel({
               )}
             </div>
           </div>
+          )}
 
           {error && (
             <div className="mx-3 sm:mx-4 mt-2 shrink-0">
@@ -1495,6 +1523,64 @@ export function XRayComparePanel({
             }}
             focusMode={focusMode}
             onToggleFocusMode={onToggleFocusMode}
+            hudStart={
+              focusMode && hasResult && !isLiveMode ? (
+                <>
+                  <div
+                    role="group"
+                    aria-label="X-Ray comparison view mode"
+                    className="flex items-center gap-0.5 rounded-md bg-muted/80 p-0.5"
+                  >
+                    {(
+                      [
+                        { id: 'side-by-side', label: 'Split', icon: Columns2 },
+                        { id: 'slider', label: 'Slider', icon: SlidersHorizontal },
+                        { id: 'overlay', label: 'Overlay', icon: Layers },
+                        { id: 'diff', label: 'Diff', icon: ScanLine },
+                      ] as const
+                    ).map((m) => {
+                      const Icon = m.icon;
+                      const active = viewMode === m.id;
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          aria-pressed={active}
+                          aria-label={m.label}
+                          title={m.label}
+                          onClick={() => setViewMode(m.id)}
+                          className={cn(
+                            'inline-flex h-6 items-center gap-1 rounded px-1.5 text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap',
+                            active
+                              ? 'bg-card text-foreground shadow-xs'
+                              : 'text-muted-foreground hover:text-foreground',
+                          )}
+                        >
+                          <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+                          <span className="hidden md:inline">{m.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <span className="mx-0.5 h-4 w-px bg-border shrink-0" aria-hidden="true" />
+                  <button
+                    type="button"
+                    aria-pressed={showXRay}
+                    aria-label="Toggle X-Ray overlay"
+                    title="Toggle X-Ray overlay"
+                    onClick={() => setShowXRay((v) => !v)}
+                    className={cn(
+                      'inline-flex size-7 items-center justify-center rounded-md transition-colors cursor-pointer shrink-0',
+                      showXRay
+                        ? 'bg-accent text-accent-foreground'
+                        : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                    )}
+                  >
+                    <Grid3x3 className="size-3.5" aria-hidden="true" />
+                  </button>
+                </>
+              ) : undefined
+            }
             minHeightClass="min-h-[340px]"
             contentClassName="p-3 sm:p-5 pb-20"
           >
@@ -1611,7 +1697,7 @@ export function XRayComparePanel({
                 </div>
               </div>
             ) : viewMode === 'side-by-side' ? (
-              <div className="grid grid-cols-2 gap-3 sm:gap-4 items-start">
+              <div key="xray-sbs" className="animate-compare-view-in grid grid-cols-2 gap-3 sm:gap-4 items-start">
                 <div className="space-y-1.5 min-w-0">
                   <div className="text-xs font-medium text-muted-foreground truncate">
                     {resultSourceMode === 'site-vs-figma'
@@ -1671,38 +1757,56 @@ export function XRayComparePanel({
                 </div>
               </div>
             ) : viewMode === 'slider' ? (
-              <div className="space-y-2.5">
-                <div className="flex items-center gap-3 max-w-md">
-                  <span className="text-xs text-muted-foreground shrink-0">Baseline</span>
-                  <Slider value={[sliderPos]} min={0} max={100} step={1} onValueChange={([v]) => setSliderPos(v)} />
-                  <span className="text-xs text-primary shrink-0">Target</span>
-                </div>
+              <div key="xray-slider" className="animate-compare-view-in flex flex-col items-center">
+                <SplitStageHeader
+                  leftLabel={resultBaselineLabel || 'Baseline'}
+                  rightLabel={resultTargetLabel || 'Target'}
+                  positionPct={sliderPos}
+                  maxWidth={Math.round(diffWidth * zoom)}
+                />
                 <div
-                  className="relative overflow-hidden rounded-lg border border-border bg-card shadow-sm"
+                  ref={sliderTrackRef}
+                  data-testid="xray-split-slider-stage"
+                  className="relative overflow-hidden rounded-lg border border-border bg-card shadow-sm select-none"
                   style={{ width: Math.round(diffWidth * zoom), height: Math.round(diffHeight * zoom) }}
                 >
                   <div
-                    onMouseMove={(e) => handleTargetPointer(e, 'hover')}
+                    onMouseMove={(e) => {
+                      if (!draggingSlider) handleTargetPointer(e, 'hover');
+                    }}
                     onMouseLeave={() => setHoveredNodeId(null)}
-                    onClick={(e) => handleTargetPointer(e, 'select')}
+                    onClick={(e) => {
+                      if (!draggingSlider) handleTargetPointer(e, 'select');
+                    }}
                     className="relative origin-top-left cursor-crosshair"
                     style={{ width: diffWidth, height: diffHeight, transform: `scale(${zoom})` }}
                   >
                     <img src={targetImg} alt="Target" className="absolute inset-0 w-full h-full object-cover object-top pointer-events-none" />
-                    <div className="absolute inset-0 overflow-hidden" style={{ width: `${sliderPos}%` }}>
-                      <img src={baselineImg} alt="Baseline" className="w-full h-full object-cover object-top pointer-events-none" style={{ width: diffWidth, maxWidth: 'none' }} />
+                    <div
+                      className="absolute inset-0 overflow-hidden pointer-events-none"
+                      style={{ clipPath: `inset(0 ${100 - sliderPos}% 0 0)` }}
+                    >
+                      <img src={baselineImg} alt="Baseline" className="w-full h-full object-cover object-top pointer-events-none" />
                     </div>
-                    <div className="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-primary" style={{ left: `${sliderPos}%` }} />
                     {renderDiffBoxes()}
                     {showXRay && targetSnap && (
                       <XRayOverlay snapshot={targetSnap} mode="xray" selectedNode={selectedNode} hoveredNode={hoveredNode} hoveredBoxBand={hoveredBoxBand} showDimensions={showDims} showFlexGridBadges={showDims} showBoxGuides={false} maxNodes={180} />
                     )}
                   </div>
+                  <SplitDividerHandle
+                    positionPct={sliderPos}
+                    ariaLabel="Drag X-Ray split divider"
+                    interacted={sliderInteracted}
+                    onInteract={() => setSliderInteracted(true)}
+                    onChange={setSliderPos}
+                    onPointerDown={() => setDraggingSlider(true)}
+                  />
                 </div>
               </div>
             ) : viewMode === 'overlay' ? (
               <div
-                className="relative overflow-hidden rounded-lg border border-border bg-card shadow-sm"
+                key="xray-overlay"
+                className="animate-compare-view-in relative overflow-hidden rounded-lg border border-border bg-card shadow-sm"
                 style={{ width: Math.round(diffWidth * zoom), height: Math.round(diffHeight * zoom) }}
               >
                 <div
@@ -1722,7 +1826,8 @@ export function XRayComparePanel({
               </div>
             ) : (
               <div
-                className="relative overflow-hidden rounded-lg border border-border bg-card shadow-sm"
+                key="xray-diff"
+                className="animate-compare-view-in relative overflow-hidden rounded-lg border border-border bg-card shadow-sm"
                 style={{ width: Math.round(diffWidth * zoom), height: Math.round(diffHeight * zoom) }}
               >
                 <div
@@ -1738,9 +1843,142 @@ export function XRayComparePanel({
                     <XRayOverlay snapshot={targetSnap} mode="xray" selectedNode={selectedNode} hoveredNode={hoveredNode} hoveredBoxBand={hoveredBoxBand} showDimensions={showDims} showFlexGridBadges={showDims} showBoxGuides={false} maxNodes={180} />
                   )}
                 </div>
+                {diffImg && <DiffScanlineOverlay sweepKey={`xray-scan-${viewMode}`} />}
               </div>
             )}
           </InfiniteCanvas>
+
+          {/* Theme-matched bottom status & X-Ray inspector strip */}
+          {hasResult && !isLiveMode && (() => {
+            const activeRegion = selectedRegionId
+              ? regions.find((r) => r.id === selectedRegionId) ?? null
+              : null;
+            const activeRegionIdx = activeRegion
+              ? regions.findIndex((r) => r.id === activeRegion.id)
+              : -1;
+            const hasSelection = Boolean(selectedNode || activeRegion);
+
+            return (
+              <ComparisonStatusShell active={hasSelection} testId="xray-compare-status-strip">
+                {selectedNode ? (
+                  <>
+                    <div key={`xn-${selectedNode.id}`} className="animate-hero-overlay-in flex min-w-0 items-center gap-2 font-mono">
+                      <span className="truncate font-semibold text-primary max-w-[260px]">
+                        {formatNodeLabel(selectedNode)}
+                      </span>
+                      <span aria-hidden="true" className="text-muted-foreground/60">&middot;</span>
+                      <span className="text-foreground/80">
+                        {selectedNode.computedStyles?.display || selectedNode.layout?.display || 'block'}
+                      </span>
+                    </div>
+                    <div key={`xnr-${selectedNode.id}`} className="animate-hero-overlay-in flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10px] text-muted-foreground tabular-nums">
+                      <span>
+                        x:{Math.round(selectedNode.rect.x)} y:{Math.round(selectedNode.rect.y)}
+                      </span>
+                      <span>
+                        {Math.round(selectedNode.rect.width)}&times;{Math.round(selectedNode.rect.height)}px
+                      </span>
+                      {selectedNode.computedStyles?.color && (
+                        <span className="text-foreground/80">{selectedNode.computedStyles.color}</span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedNodeId(null)}
+                      aria-label="Clear selected element"
+                      className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-background/80 hover:text-foreground"
+                    >
+                      <X className="size-3.5" aria-hidden="true" />
+                    </button>
+                  </>
+                ) : activeRegion ? (
+                  <>
+                    <div key={`xr-${activeRegion.id}`} className="animate-hero-overlay-in flex min-w-0 items-center gap-2 font-mono">
+                      <span className="font-semibold text-primary">#{activeRegion.index}</span>
+                      <span className="truncate font-sans text-xs font-semibold text-foreground max-w-[220px]">
+                        {activeRegion.label}
+                      </span>
+                    </div>
+                    <div key={`xrc-${activeRegion.id}`} className="animate-hero-overlay-in flex items-center gap-3 font-mono text-[10px] text-muted-foreground tabular-nums">
+                      <span>
+                        x:{activeRegion.x} y:{activeRegion.y}
+                      </span>
+                      <span>
+                        {activeRegion.width}&times;{activeRegion.height}px
+                      </span>
+                      <span>
+                        &Delta;{' '}
+                        <span className="font-medium text-rose-700 dark:text-rose-300">
+                          {Math.round(activeRegion.avgDelta * 100)}%
+                        </span>
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      {regions.length > 1 && (
+                        <div className="mr-1 inline-flex items-center gap-0.5 rounded-md bg-background/80 p-0.5 ring-1 ring-border">
+                          <button
+                            type="button"
+                            aria-label="Previous difference"
+                            onClick={() => setSelectedRegionId(regions[(activeRegionIdx - 1 + regions.length) % regions.length].id)}
+                            className="inline-flex size-6 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
+                          >
+                            <ChevronLeft className="size-3.5" aria-hidden="true" />
+                          </button>
+                          <span className="px-1 font-mono text-[10px] tabular-nums text-foreground">
+                            {activeRegionIdx + 1}/{regions.length}
+                          </span>
+                          <button
+                            type="button"
+                            aria-label="Next difference"
+                            onClick={() => setSelectedRegionId(regions[(activeRegionIdx + 1) % regions.length].id)}
+                            className="inline-flex size-6 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
+                          >
+                            <ChevronRight className="size-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setSelectedRegionId(null)}
+                        aria-label="Clear selected difference"
+                        className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-background/80 hover:text-foreground"
+                      >
+                        <X className="size-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="flex min-w-0 items-center gap-2 truncate">
+                      <span className="truncate font-medium text-foreground max-w-[160px]">
+                        {resultBaselineLabel || 'Baseline'}
+                      </span>
+                      <span aria-hidden="true" className="text-muted-foreground/60">&rarr;</span>
+                      <span className="truncate font-medium text-foreground max-w-[160px]">
+                        {resultTargetLabel || 'Target'}
+                      </span>
+                    </div>
+                    <span className="hidden xl:inline">
+                      {viewMode === 'slider'
+                        ? 'Drag the divider to compare baseline and target'
+                        : 'Click any highlighted box or element to inspect DOM & CSS'}
+                    </span>
+                    <div className="flex items-center gap-2.5 shrink-0 font-mono text-[10px] tabular-nums">
+                      {matchPercent !== null && (
+                        <span className="font-medium text-emerald-700 dark:text-emerald-400">
+                          {matchPercent.toFixed(2)}% match
+                        </span>
+                      )}
+                      <span aria-hidden="true" className="text-border">|</span>
+                      <span className="text-foreground">
+                        {regions.length === 0 ? 'No diffs' : `${regions.length} diff${regions.length === 1 ? '' : 's'}`}
+                      </span>
+                    </div>
+                  </>
+                )}
+              </ComparisonStatusShell>
+            );
+          })()}
         </div>
 
         {/* Right Inspector Rail — strictly bounded & independently scrollable */}

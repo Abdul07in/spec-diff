@@ -1241,9 +1241,13 @@ export function XRayView({
   return (
     <div
       data-xray-ignore="true"
-      className="flex flex-1 min-h-0 flex-col bg-background text-foreground lg:h-[calc(100vh-3.5rem)] lg:overflow-hidden"
+      className={cn(
+        'flex flex-1 min-h-0 flex-col bg-background text-foreground lg:overflow-hidden',
+        focusMode ? 'lg:h-screen' : 'lg:h-[calc(100vh-3.5rem)]',
+      )}
     >
       {/* Top browser navigation bar matching SpecDiff */}
+      {!focusMode && (
       <div className="flex flex-wrap items-center gap-2 border-b border-border bg-card px-3 sm:px-6 py-2 shrink-0">
         <Tabs
           value={workspaceMode}
@@ -1407,6 +1411,7 @@ export function XRayView({
           )}
         </Button>
       </div>
+      )}
 
       {workspaceMode === 'compare' ? (
         <XRayComparePanel
@@ -1422,6 +1427,7 @@ export function XRayView({
       <div className="flex flex-1 min-h-0 flex-col lg:flex-row">
         <div className="relative flex flex-1 min-h-[420px] min-w-0 flex-col bg-muted/30">
           {/* Floating mode & overlay toolbar */}
+          {!focusMode && (
           <div className="z-20 mx-3 sm:mx-4 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card/95 px-2.5 py-1.5 shadow-xs backdrop-blur-xs shrink-0">
             <Tabs value={mode} onValueChange={(v) => handleModeChange(v as XRayMode)}>
               <TabsList aria-label="Browser interaction and inspection mode" className="h-8">
@@ -1512,6 +1518,7 @@ export function XRayView({
               </div>
             </div>
           </div>
+          )}
 
           {error && (
             <div className="mx-3 sm:mx-4 mt-2 shrink-0">
@@ -1534,6 +1541,47 @@ export function XRayView({
             allowWheelPan={!(mode === 'browse' && liveSessionId)}
             focusMode={focusMode}
             onToggleFocusMode={onToggleFocusMode}
+            hudStart={
+              focusMode ? (
+                <div
+                  role="group"
+                  aria-label="Browser interaction and inspection mode"
+                  className="flex items-center gap-0.5 rounded-md bg-muted/80 p-0.5"
+                >
+                  {(
+                    [
+                      { id: 'browse', label: 'Browse', icon: Hand, disabled: !liveSessionId },
+                      { id: 'select', label: 'Select', icon: MousePointer2, disabled: false },
+                      { id: 'xray', label: 'X-Ray', icon: Grid3x3, disabled: false },
+                      { id: 'deep', label: 'Deep', icon: Microscope, disabled: false },
+                    ] as const
+                  ).map((item) => {
+                    const Icon = item.icon;
+                    const active = mode === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        disabled={item.disabled}
+                        aria-pressed={active}
+                        aria-label={item.label}
+                        title={item.label}
+                        onClick={() => handleModeChange(item.id)}
+                        className={cn(
+                          'inline-flex h-6 items-center gap-1 rounded px-1.5 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap',
+                          active
+                            ? 'bg-card text-foreground shadow-xs'
+                            : 'text-muted-foreground hover:text-foreground',
+                        )}
+                      >
+                        <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+                        <span className="hidden md:inline">{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : undefined
+            }
             minHeightClass="min-h-[340px]"
             contentClassName="p-3 sm:p-5 pb-20"
           >

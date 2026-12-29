@@ -34,7 +34,7 @@ export function LandingPage() {
 
       <main>
         {/* Hero Section with Multi-Layer Parallax */}
-        <section className="relative overflow-hidden border-b border-border/70 pb-14 pt-10 sm:pb-20 sm:pt-12 lg:pb-24 lg:pt-14">
+        <section className="relative overflow-hidden border-b border-border/70 pb-12 pt-8 sm:pb-14 sm:pt-10 lg:pb-16 lg:pt-11">
           {/* Parallax ambient studio backdrop */}
           <div className="pointer-events-none absolute inset-0 overflow-hidden">
             <div
@@ -52,7 +52,7 @@ export function LandingPage() {
                   aria-hidden="true"
                   referrerPolicy="no-referrer"
                   onError={() => setHeroBgFailed(true)}
-                  className="h-full w-full object-cover opacity-[0.16] dark:opacity-[0.14]"
+                  className="h-full w-full object-cover opacity-[0.14] dark:opacity-[0.12]"
                 />
               )}
             </div>
@@ -67,46 +67,57 @@ export function LandingPage() {
           </div>
 
           <div className="relative z-10 mx-auto max-w-[1280px] px-5 sm:px-8">
-            <div className="mx-auto max-w-3xl text-center">
+            <div className="mx-auto max-w-2xl text-center">
               <h1
-                className="font-display font-bold tracking-tight text-foreground"
-                style={{ fontSize: 'clamp(2.3rem, 4.6vw, 3.85rem)', lineHeight: 1.07 }}
+                className="animate-hero-settle font-display font-bold tracking-tight text-foreground"
+                style={{ fontSize: 'clamp(2.2rem, 4.2vw, 3.55rem)', lineHeight: 1.07 }}
               >
                 Catch every visual shift before your users do.
               </h1>
-              <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-[17px]">
-                Compare a design or webpage with your live UI, spot what changed, and inspect the elements behind the difference. Works with Figma, screenshots, staging, and local pages.
+              <p
+                className="animate-hero-fade-rise mx-auto mt-3.5 max-w-xl text-balance text-base leading-relaxed text-muted-foreground sm:text-[17px]"
+                style={{ animationDelay: '70ms' }}
+              >
+                Compare a design or webpage with your live UI, spot what changed, and inspect the DOM and CSS behind every shift.
               </p>
 
-              <div className="mt-6 flex flex-wrap items-center justify-center gap-5">
+              <div
+                className="animate-hero-fade-rise mt-5 flex flex-wrap items-center justify-center gap-5"
+                style={{ animationDelay: '120ms' }}
+              >
                 <Link
                   href="/studio"
                   data-testid="hero-open-studio"
-                  className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-6 text-sm font-medium text-primary-foreground shadow-sm transition-colors duration-150 hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="group inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-6 text-sm font-medium text-primary-foreground shadow-sm transition-all duration-150 hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   Try a comparison
-                  <ArrowRight className="size-4" aria-hidden="true" />
+                  <ArrowRight className="size-4 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
                 </Link>
                 <Link
                   href="/studio?tab=xray"
-                  className="inline-flex h-11 items-center gap-1.5 text-sm font-semibold text-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+                  className="group inline-flex h-11 items-center gap-1.5 rounded-sm text-sm font-semibold text-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   Explore Browser X-Ray
-                  <ArrowRight className="size-4" aria-hidden="true" />
+                  <ArrowRight className="size-4 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
                 </Link>
               </div>
 
-              <div className="mt-5 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
-                <span>No SDK required</span>
-                <span aria-hidden="true">·</span>
-                <span>Figma, screenshots, and URLs</span>
-                <span aria-hidden="true">·</span>
-                <span>Linux, macOS &amp; Windows</span>
+              <div
+                className="animate-hero-fade-rise mt-4 flex flex-col items-center justify-center gap-y-1 text-xs text-muted-foreground sm:flex-row sm:gap-x-2.5"
+                style={{ animationDelay: '160ms' }}
+              >
+                <span className="inline-flex items-center gap-x-2.5 whitespace-nowrap">
+                  <span>No SDK required</span>
+                  <span aria-hidden="true">·</span>
+                  <span>Figma, screenshots, and URLs</span>
+                </span>
+                <span aria-hidden="true" className="hidden sm:inline">·</span>
+                <span className="whitespace-nowrap">Linux, macOS &amp; Windows</span>
               </div>
             </div>
 
             {/* Interactive parallax hero centerpiece */}
-            <div className="mt-9 sm:mt-11">
+            <div className="mt-7 sm:mt-8">
               <HeroDiffShowcase />
             </div>
           </div>
