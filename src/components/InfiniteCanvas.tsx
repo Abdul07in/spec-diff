@@ -476,7 +476,7 @@ export function InfiniteCanvas({
             type="button"
             onClick={resetView}
             title="Reset zoom to 100% (Shift+0)"
-            aria-label="Reset zoom to 100%"
+            aria-label={`${Math.round(zoom * 100)}% — reset zoom to 100%`}
             data-testid="canvas-zoom-readout"
             className="inline-flex h-7 min-w-[46px] items-center justify-center rounded-md px-1.5 font-mono text-[11px] font-medium tabular-nums text-foreground hover:bg-muted transition-colors cursor-pointer shrink-0"
           >

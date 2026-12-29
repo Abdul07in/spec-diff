@@ -8,6 +8,7 @@ import {
 import {
   clearComparisonRuns,
   listComparisonRuns,
+  listComparisonRunSummaries,
   upsertComparisonRun,
 } from '@/src/server/db/repository';
 import { guardApiRequest } from '@/src/server/security/requestGuard';
@@ -26,9 +27,12 @@ export async function GET(req: NextRequest) {
 
   const limitParam = Number(req.nextUrl.searchParams.get('limit') || '50');
   const limit = Number.isFinite(limitParam) ? limitParam : 50;
+  const summaryOnly = req.nextUrl.searchParams.get('summary') === '1';
 
   try {
-    const runs = await listComparisonRuns(limit);
+    const runs = summaryOnly
+      ? await listComparisonRunSummaries(limit)
+      : await listComparisonRuns(limit);
     return apiSuccess({ runs });
   } catch (err) {
     return apiError(safeErrorMessage(err, 'Unable to load comparison history.'), {

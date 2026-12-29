@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Check, Copy } from 'lucide-react';
-import localDeskImg from '@/src/assets/images/specdiff_local_dev_desk_1798361935151.jpg';
+import localDeskImg from '@/src/assets/images/specdiff_local_dev_desk_1798361935151.webp';
 import { cn } from '@/src/lib/utils';
 
 type OsKey = 'all' | 'unix' | 'windows';
@@ -52,6 +52,10 @@ export function LocalDevSection() {
         {!imgFailed && (
           <img
             src={localDeskImg.src}
+            width={localDeskImg.width}
+            height={localDeskImg.height}
+            loading="lazy"
+            decoding="async"
             alt=""
             aria-hidden="true"
             referrerPolicy="no-referrer"

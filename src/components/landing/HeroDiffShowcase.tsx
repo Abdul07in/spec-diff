@@ -18,7 +18,7 @@ function SampleStorefront({ variant }: { variant: 'baseline' | 'updated' }) {
             <span className={cn('flex size-6 items-center justify-center rounded-md text-[10px] font-bold text-white', updated ? 'bg-indigo-600' : 'bg-slate-900')}>C</span>
             <span className="font-display text-xs font-semibold tracking-tight sm:text-sm">Canvas &amp; Co.</span>
           </div>
-          <div className="hidden items-center gap-5 text-[9px] text-slate-500 sm:flex">
+          <div className="hidden items-center gap-5 text-[9px] text-slate-600 sm:flex">
             <span>Shop</span><span>Our story</span><span>Journal</span>
           </div>
           <span className="rounded-full border border-slate-300 px-2.5 py-1 text-[8px] font-medium sm:text-[9px]">Bag (0)</span>
@@ -26,11 +26,11 @@ function SampleStorefront({ variant }: { variant: 'baseline' | 'updated' }) {
 
         <div className="grid h-[82%] grid-cols-2 items-center gap-[5%] py-[3%]">
           <div className="relative z-[1]">
-            <p className="text-[8px] font-semibold uppercase tracking-[0.18em] text-slate-500 sm:text-[10px]">Objects for slower living</p>
-            <h3 className={cn('mt-[4%] max-w-[11ch] font-display font-semibold leading-[1.04] tracking-tight', updated ? 'text-[clamp(1.35rem,3.8vw,3.5rem)]' : 'text-[clamp(1.2rem,3.1vw,2.8rem)]')}>
+            <p className="text-[8px] font-semibold uppercase tracking-[0.18em] text-slate-600 sm:text-[10px]">Objects for slower living</p>
+            <p className={cn('mt-[4%] max-w-[11ch] font-display font-semibold leading-[1.04] tracking-tight', updated ? 'text-[clamp(1.35rem,3.8vw,3.5rem)]' : 'text-[clamp(1.2rem,3.1vw,2.8rem)]')}>
               Made to feel like home.
-            </h3>
-            <p className="mt-[4%] max-w-[34ch] text-[9px] leading-relaxed text-slate-600 sm:text-xs">
+            </p>
+            <p className="mt-[4%] max-w-[34ch] text-[9px] leading-relaxed text-slate-700 sm:text-xs">
               Thoughtful pieces, natural textures, and the small details that make a room yours.
             </p>
             <button type="button" tabIndex={-1} className={cn('mt-[5%] rounded-md px-3 py-2 text-[8px] font-medium text-white sm:text-[10px]', updated ? 'bg-indigo-600 px-4' : 'bg-slate-900')}>
@@ -46,7 +46,7 @@ function SampleStorefront({ variant }: { variant: 'baseline' | 'updated' }) {
             <div className="absolute bottom-[14%] left-[10%] h-[22%] w-[9%] rounded-t-full bg-[#6f7867]" />
           </div>
         </div>
-        <div className="absolute bottom-[8%] left-[7%] flex items-center gap-2 text-[8px] text-slate-500 sm:text-[9px]">
+        <div className="absolute bottom-[8%] left-[7%] flex items-center gap-2 text-[8px] text-slate-600 sm:text-[9px]">
           <span className="size-1.5 rounded-full bg-emerald-500" />
           {updated ? 'Updated build' : 'Design baseline'}
         </div>

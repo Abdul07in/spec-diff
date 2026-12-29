@@ -246,25 +246,68 @@ export function resolveChromiumSecurityFlags(
   return flags;
 }
 
-/**
- * Closes all active headless browser sessions and terminates child processes.
- * Safe to invoke multiple times during graceful shutdown.
- */
-export async function shutdownAllBrowserSessions(): Promise<void> {
-  const reg = getCleanupRegistry();
-  const tasks = Array.from(reg);
-  reg.clear();
-  await Promise.allSettled(tasks.map((fn) => fn()));
+interface SharedBrowserState {
+  binary: string;
+  debugPort: number;
+  proc: ChildProcess;
+  userDataDir: string;
+  browserSession: CdpSession;
+  activeContexts: number;
+  idleTimer: ReturnType<typeof setTimeout> | null;
+  closing: boolean;
 }
 
-export async function launchBrowserSession(
-  binary: string,
-  width: number,
-  height: number,
-): Promise<{
-  session: CdpSession;
-  cleanup: () => Promise<void>;
-}> {
+const SHARED_BROWSER_IDLE_MS = 90_000;
+const gPool = globalThis as typeof globalThis & {
+  __specdiffSharedBrowser?: SharedBrowserState | null;
+  __specdiffSharedBrowserLaunch?: Promise<SharedBrowserState> | null;
+};
+
+async function teardownSharedBrowser(state: SharedBrowserState | null | undefined): Promise<void> {
+  if (!state || state.closing) return;
+  state.closing = true;
+  if (state.idleTimer) {
+    clearTimeout(state.idleTimer);
+    state.idleTimer = null;
+  }
+  if (gPool.__specdiffSharedBrowser === state) {
+    gPool.__specdiffSharedBrowser = null;
+  }
+  state.browserSession.close();
+  if (state.proc.exitCode === null && !state.proc.killed) {
+    state.proc.kill('SIGTERM');
+    await new Promise<void>((r) => {
+      const killTimer = setTimeout(() => {
+        try {
+          state.proc.kill('SIGKILL');
+        } catch {
+          // Ignore
+        }
+        r();
+      }, 1200);
+      state.proc.once('exit', () => {
+        clearTimeout(killTimer);
+        r();
+      });
+    });
+  }
+  await fs.rm(state.userDataDir, { recursive: true, force: true }).catch(() => {});
+}
+
+function scheduleSharedBrowserIdleShutdown(state: SharedBrowserState): void {
+  if (state.idleTimer) clearTimeout(state.idleTimer);
+  if (state.activeContexts > 0 || state.closing) return;
+  state.idleTimer = setTimeout(() => {
+    if (state.activeContexts === 0) {
+      void teardownSharedBrowser(state);
+    }
+  }, SHARED_BROWSER_IDLE_MS);
+  if (typeof (state.idleTimer as { unref?: () => void }).unref === 'function') {
+    (state.idleTimer as { unref: () => void }).unref();
+  }
+}
+
+async function launchSharedBrowserProcess(binary: string): Promise<SharedBrowserState> {
   const userDataDir = path.join(os.tmpdir(), `specdiff-cdp-${crypto.randomUUID()}`);
   await fs.mkdir(userDataDir, { recursive: true });
 
@@ -284,7 +327,6 @@ export async function launchBrowserSession(
     '--disable-notifications',
     '--remote-debugging-port=0',
     '--remote-debugging-address=127.0.0.1',
-    `--window-size=${width},${height}`,
     `--user-data-dir=${userDataDir}`,
     'about:blank',
   ];
@@ -318,46 +360,160 @@ export async function launchBrowserSession(
     });
   });
 
+  try {
+    const versionRes = await fetch(`http://127.0.0.1:${debugPort}/json/version`);
+    const versionJson = (await versionRes.json()) as { webSocketDebuggerUrl?: string };
+    if (!versionJson.webSocketDebuggerUrl) {
+      throw new Error('Could not connect to headless browser debugger endpoint.');
+    }
+    const browserSession = await CdpSession.connect(versionJson.webSocketDebuggerUrl);
+    const state: SharedBrowserState = {
+      binary,
+      debugPort,
+      proc,
+      userDataDir,
+      browserSession,
+      activeContexts: 0,
+      idleTimer: null,
+      closing: false,
+    };
+
+    proc.once('exit', () => {
+      state.closing = true;
+      if (state.idleTimer) clearTimeout(state.idleTimer);
+      if (gPool.__specdiffSharedBrowser === state) {
+        gPool.__specdiffSharedBrowser = null;
+      }
+      state.browserSession.close();
+      void fs.rm(userDataDir, { recursive: true, force: true }).catch(() => {});
+    });
+
+    gPool.__specdiffSharedBrowser = state;
+    return state;
+  } catch (err) {
+    if (proc.exitCode === null && !proc.killed) {
+      proc.kill('SIGTERM');
+    }
+    await fs.rm(userDataDir, { recursive: true, force: true }).catch(() => {});
+    throw err;
+  }
+}
+
+async function acquireSharedBrowser(binary: string): Promise<SharedBrowserState> {
+  const existing = gPool.__specdiffSharedBrowser;
+  if (
+    existing &&
+    !existing.closing &&
+    existing.binary === binary &&
+    existing.proc.exitCode === null &&
+    !existing.proc.killed
+  ) {
+    if (existing.idleTimer) {
+      clearTimeout(existing.idleTimer);
+      existing.idleTimer = null;
+    }
+    return existing;
+  }
+
+  if (existing) {
+    await teardownSharedBrowser(existing);
+  }
+
+  if (!gPool.__specdiffSharedBrowserLaunch) {
+    gPool.__specdiffSharedBrowserLaunch = launchSharedBrowserProcess(binary).finally(() => {
+      gPool.__specdiffSharedBrowserLaunch = null;
+    });
+  }
+  return gPool.__specdiffSharedBrowserLaunch;
+}
+
+/**
+ * Closes all active headless browser sessions and terminates child processes.
+ * Safe to invoke multiple times during graceful shutdown.
+ */
+export async function shutdownAllBrowserSessions(): Promise<void> {
+  const reg = getCleanupRegistry();
+  const tasks = Array.from(reg);
+  reg.clear();
+  await Promise.allSettled(tasks.map((fn) => fn()));
+  if (gPool.__specdiffSharedBrowser) {
+    await teardownSharedBrowser(gPool.__specdiffSharedBrowser);
+  }
+}
+
+export async function launchBrowserSession(
+  binary: string,
+  width: number,
+  height: number,
+): Promise<{
+  session: CdpSession;
+  cleanup: () => Promise<void>;
+}> {
+  let shared = await acquireSharedBrowser(binary);
+  shared.activeContexts += 1;
+
+  let browserContextId: string | null = null;
+  let targetId: string | null = null;
   let session: CdpSession | null = null;
+
+  const createIsolatedTarget = async (pool: SharedBrowserState) => {
+    const ctxRes = await pool.browserSession.send<{ browserContextId?: string }>(
+      'Target.createBrowserContext',
+      { disposeOnDetach: false },
+    );
+    if (!ctxRes.browserContextId) {
+      throw new Error('Failed to create isolated browser context.');
+    }
+    browserContextId = ctxRes.browserContextId;
+    const tgtRes = await pool.browserSession.send<{ targetId?: string }>(
+      'Target.createTarget',
+      { url: 'about:blank', browserContextId, width, height },
+    );
+    if (!tgtRes.targetId) {
+      throw new Error('Failed to create isolated browser target.');
+    }
+    targetId = tgtRes.targetId;
+    return `ws://127.0.0.1:${pool.debugPort}/devtools/page/${targetId}`;
+  };
+
+  let wsUrl: string;
+  try {
+    wsUrl = await createIsolatedTarget(shared);
+  } catch {
+    // Shared browser may have crashed between requests — relaunch once cleanly.
+    shared.activeContexts = Math.max(0, shared.activeContexts - 1);
+    await teardownSharedBrowser(shared);
+    shared = await acquireSharedBrowser(binary);
+    shared.activeContexts += 1;
+    wsUrl = await createIsolatedTarget(shared);
+  }
+
   let cleanedUp = false;
+  const activeShared = shared;
   const cleanup = async () => {
     if (cleanedUp) return;
     cleanedUp = true;
     getCleanupRegistry().delete(cleanup);
     session?.close();
-    if (proc.exitCode === null && !proc.killed) {
-      proc.kill('SIGTERM');
-      await new Promise<void>((r) => {
-        const killTimer = setTimeout(() => {
-          try {
-            proc.kill('SIGKILL');
-          } catch {
-            // Ignore
-          }
-          r();
-        }, 1200);
-        proc.once('exit', () => {
-          clearTimeout(killTimer);
-          r();
-        });
-      });
+    if (!activeShared.closing) {
+      if (targetId) {
+        await activeShared.browserSession
+          .send('Target.closeTarget', { targetId }, 3000)
+          .catch(() => {});
+      }
+      if (browserContextId) {
+        await activeShared.browserSession
+          .send('Target.disposeBrowserContext', { browserContextId }, 3000)
+          .catch(() => {});
+      }
     }
-    await fs.rm(userDataDir, { recursive: true, force: true }).catch(() => {});
+    activeShared.activeContexts = Math.max(0, activeShared.activeContexts - 1);
+    scheduleSharedBrowserIdleShutdown(activeShared);
   };
   getCleanupRegistry().add(cleanup);
 
   try {
-    const targetsRes = await fetch(`http://127.0.0.1:${debugPort}/json/list`);
-    const targets = (await targetsRes.json()) as Array<{
-      type?: string;
-      webSocketDebuggerUrl?: string;
-    }>;
-    const pageTarget = targets.find((t) => t.type === 'page' && t.webSocketDebuggerUrl);
-    if (!pageTarget?.webSocketDebuggerUrl) {
-      throw new Error('Could not find headless browser page target.');
-    }
-
-    session = await CdpSession.connect(pageTarget.webSocketDebuggerUrl);
+    session = await CdpSession.connect(wsUrl);
     await session.send('Page.enable');
     await session.send('Network.enable');
     await session.send('Runtime.enable');

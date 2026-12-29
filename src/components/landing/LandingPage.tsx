@@ -3,21 +3,20 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, Moon, Sun } from 'lucide-react';
-import heroStudioImg from '@/src/assets/images/specdiff_hero_studio_1798361935369.jpg';
+import { ArrowRight } from 'lucide-react';
+import heroStudioImg from '@/src/assets/images/specdiff_hero_studio_1798361935369.webp';
 import { useLandingParallax, useRevealOnScroll } from '@/src/hooks/useParallax';
-import { useTheme } from '@/src/components/ThemeProvider';
 import { LandingHeader } from './LandingHeader';
 import { HeroDiffShowcase } from './HeroDiffShowcase';
 import { ParallaxCapabilities } from './ParallaxCapabilities';
 import { CompetitiveMatrix } from './CompetitiveMatrix';
 import { LocalDevSection } from './LocalDevSection';
+import { LandingFooter } from './LandingFooter';
 
 export function LandingPage() {
   const router = useRouter();
   const rootRef = useLandingParallax();
   useRevealOnScroll(rootRef);
-  const { resolvedTheme, toggleTheme } = useTheme();
   const [heroBgFailed, setHeroBgFailed] = useState(false);
 
   // Support ?autostart=1 shortcut straight into the studio workspace
@@ -45,6 +44,10 @@ export function LandingPage() {
               {!heroBgFailed && (
                 <img
                   src={heroStudioImg.src}
+                  width={heroStudioImg.width}
+                  height={heroStudioImg.height}
+                  fetchPriority="high"
+                  decoding="async"
                   alt=""
                   aria-hidden="true"
                   referrerPolicy="no-referrer"
@@ -201,48 +204,7 @@ export function LandingPage() {
         </section>
       </main>
 
-      {/* Quiet Footer */}
-      <footer className="border-t border-border bg-card/50 py-10">
-        <div className="mx-auto flex max-w-[1280px] flex-col items-start justify-between gap-6 px-5 sm:flex-row sm:items-center sm:px-8">
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-            <Link href="/" className="font-display font-bold tracking-tight text-foreground">
-              SpecDiff
-            </Link>
-            <span className="text-xs text-muted-foreground">
-              Visual regression &amp; DOM inspection studio
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-6 text-xs text-muted-foreground">
-            <a href="#features" className="hover:text-foreground transition-colors">
-              Features
-            </a>
-            <a href="#compare" className="hover:text-foreground transition-colors">
-              Compare
-            </a>
-            <a href="#local-dev" className="hover:text-foreground transition-colors">
-              Local Dev
-            </a>
-            <Link href="/studio" className="hover:text-foreground transition-colors">
-              Studio
-            </Link>
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={resolvedTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              data-testid="landing-theme-toggle"
-              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted cursor-pointer"
-            >
-              {resolvedTheme === 'dark' ? (
-                <Sun className="size-3.5" aria-hidden="true" />
-              ) : (
-                <Moon className="size-3.5" aria-hidden="true" />
-              )}
-              {resolvedTheme === 'dark' ? 'Light' : 'Dark'}
-            </button>
-          </div>
-        </div>
-      </footer>
+      <LandingFooter />
     </div>
   );
 }

@@ -1,12 +1,18 @@
 import type { DiffOptions, DiffResult } from '../types/diff';
 
 const MAX_WORKER_RESTARTS = 2;
+const MAX_WORKER_CACHE_ENTRIES = 6;
 const DIFF_TIMEOUT_MS = 30_000;
 
 export interface DiffWorkerLike {
   postMessage: (message: unknown, transfer?: Transferable[]) => void;
   addEventListener: (type: string, listener: EventListenerOrEventListenerObject) => void;
   terminate: () => void;
+}
+
+export interface RunPixelDiffOptions {
+  /** Optional stable cache key (e.g. runId + image signature) to reuse buffers inside the worker. */
+  cacheKey?: string;
 }
 
 interface PendingRequest {
@@ -20,9 +26,20 @@ let workerRestarts = 0;
 let workerDisabled = false;
 let reqId = 1;
 const pending = new Map<number, PendingRequest>();
+const cachedWorkerKeys = new Set<string>();
 
 let customWorkerFactory: (() => DiffWorkerLike) | null = null;
 let customTimeoutMs = DIFF_TIMEOUT_MS;
+
+function touchWorkerCacheKey(key: string): void {
+  if (cachedWorkerKeys.has(key)) {
+    cachedWorkerKeys.delete(key);
+  } else if (cachedWorkerKeys.size >= MAX_WORKER_CACHE_ENTRIES) {
+    const oldest = cachedWorkerKeys.values().next().value;
+    if (oldest !== undefined) cachedWorkerKeys.delete(oldest);
+  }
+  cachedWorkerKeys.add(key);
+}
 
 function rejectAllPending(reason: string): void {
   const entries = Array.from(pending.values());
@@ -36,6 +53,7 @@ function rejectAllPending(reason: string): void {
 function disposeWorker(reason?: string, countCrash = false): void {
   const inst = workerInstance;
   workerInstance = null;
+  cachedWorkerKeys.clear();
   if (inst) {
     try {
       inst.terminate();
@@ -110,6 +128,19 @@ function getWorker(): DiffWorkerLike | null {
 }
 
 /**
+ * Evict a cached pixel pair from the diff worker when a run is deleted or replaced.
+ */
+export function evictDiffWorkerCache(cacheKey: string): void {
+  cachedWorkerKeys.delete(cacheKey);
+  if (!workerInstance) return;
+  try {
+    workerInstance.postMessage({ type: 'evict', cacheKey });
+  } catch {
+    // Ignore errors when worker is shutting down
+  }
+}
+
+/**
  * Test seam for verifying postMessage errors, timeouts, crash cleanup, and recovery.
  */
 export function configureDiffWorkerForTests(options: {
@@ -118,6 +149,7 @@ export function configureDiffWorkerForTests(options: {
 }): void {
   disposeWorker('Diff worker reset for tests.', false);
   pending.clear();
+  cachedWorkerKeys.clear();
   workerRestarts = 0;
   workerDisabled = false;
   reqId = 1;
@@ -134,19 +166,21 @@ export function getDiffWorkerStatus(): {
   restarts: number;
   disabled: boolean;
   pendingCount: number;
+  cachedKeysCount: number;
 } {
   return {
     hasWorker: workerInstance !== null,
     restarts: workerRestarts,
     disabled: workerDisabled,
     pendingCount: pending.size,
+    cachedKeysCount: cachedWorkerKeys.size,
   };
 }
 
 /**
  * Run pixel-to-pixel comparison off the main thread via Web Worker with bounded
  * crash recovery, strict pending-map cleanup on every failure path, timeouts,
- * and automatic main-thread fallback.
+ * LRU worker-side buffer reuse, and automatic main-thread fallback.
  */
 export async function runPixelDiffAsync(
   baseline: Uint8ClampedArray,
@@ -154,14 +188,19 @@ export async function runPixelDiffAsync(
   width: number,
   height: number,
   options: DiffOptions,
+  runnerOptions?: RunPixelDiffOptions,
 ): Promise<DiffResult> {
   const worker = getWorker();
   if (worker) {
     const id = reqId++;
+    const cacheKey = runnerOptions?.cacheKey;
+    const reuseCached = Boolean(cacheKey && cachedWorkerKeys.has(cacheKey));
     try {
-      // Copy inputs before transferring so cached ImageData buffers stay valid for UI re-diffs.
-      const baselineCopy = baseline.slice().buffer;
-      const actualCopy = actual.slice().buffer;
+      const baselineCopy = reuseCached ? undefined : baseline.slice().buffer;
+      const actualCopy = reuseCached ? undefined : actual.slice().buffer;
+      const transfer: Transferable[] =
+        baselineCopy && actualCopy ? [baselineCopy, actualCopy] : [];
+
       return await new Promise<DiffResult>((resolve, reject) => {
         const timer = setTimeout(() => {
           if (!pending.has(id)) return;
@@ -176,18 +215,31 @@ export async function runPixelDiffAsync(
         pending.set(id, { resolve, reject, timer });
         try {
           worker.postMessage(
-            { id, baseline: baselineCopy, actual: actualCopy, width, height, options },
-            [baselineCopy, actualCopy],
+            {
+              type: 'diff',
+              id,
+              cacheKey,
+              baseline: baselineCopy,
+              actual: actualCopy,
+              width,
+              height,
+              options,
+            },
+            transfer,
           );
+          if (cacheKey) {
+            touchWorkerCacheKey(cacheKey);
+          }
         } catch (postErr) {
           clearTimeout(timer);
           pending.delete(id);
+          if (cacheKey) cachedWorkerKeys.delete(cacheKey);
           disposeWorker(undefined, true);
           reject(postErr instanceof Error ? postErr : new Error('Worker postMessage failed.'));
         }
       });
     } catch {
-      // Ensure no leaked pending entry remains before falling back.
+      if (cacheKey) cachedWorkerKeys.delete(cacheKey);
       const stale = pending.get(id);
       if (stale) {
         clearTimeout(stale.timer);

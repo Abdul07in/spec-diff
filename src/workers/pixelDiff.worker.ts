@@ -1,14 +1,28 @@
 import { comparePixelBuffers } from '../engine/pixelDiff';
 import type { DiffOptions, DiffResult } from '../types/diff';
 
-interface WorkerRequest {
-  id: number;
-  baseline: ArrayBuffer;
-  actual: ArrayBuffer;
+interface CachedPair {
+  baseline: Uint8ClampedArray;
+  actual: Uint8ClampedArray;
   width: number;
   height: number;
-  options: DiffOptions;
 }
+
+type WorkerRequest =
+  | {
+      type?: 'diff';
+      id: number;
+      cacheKey?: string;
+      baseline?: ArrayBuffer;
+      actual?: ArrayBuffer;
+      width: number;
+      height: number;
+      options: DiffOptions;
+    }
+  | {
+      type: 'evict';
+      cacheKey: string;
+    };
 
 interface WorkerResponse {
   id: number;
@@ -17,14 +31,60 @@ interface WorkerResponse {
   error?: string;
 }
 
+const MAX_WORKER_CACHE_ENTRIES = 6;
+const bufferCache = new Map<string, CachedPair>();
+
+function cachePair(key: string, entry: CachedPair): void {
+  if (bufferCache.has(key)) {
+    bufferCache.delete(key);
+  } else if (bufferCache.size >= MAX_WORKER_CACHE_ENTRIES) {
+    const oldestKey = bufferCache.keys().next().value;
+    if (oldestKey !== undefined) bufferCache.delete(oldestKey);
+  }
+  bufferCache.set(key, entry);
+}
+
+function getCachedPair(key: string): CachedPair | undefined {
+  const entry = bufferCache.get(key);
+  if (!entry) return undefined;
+  bufferCache.delete(key);
+  bufferCache.set(key, entry);
+  return entry;
+}
+
 self.addEventListener('message', (event: MessageEvent<WorkerRequest>) => {
-  const { id, baseline, actual, width, height, options } = event.data;
+  const msg = event.data;
+  if (msg.type === 'evict') {
+    bufferCache.delete(msg.cacheKey);
+    return;
+  }
+
+  const { id, cacheKey, baseline, actual, width, height, options } = msg;
   try {
+    let pair: CachedPair | undefined;
+    if (baseline && actual) {
+      pair = {
+        baseline: new Uint8ClampedArray(baseline),
+        actual: new Uint8ClampedArray(actual),
+        width,
+        height,
+      };
+      if (cacheKey) {
+        cachePair(cacheKey, pair);
+      }
+    } else if (cacheKey) {
+      pair = getCachedPair(cacheKey);
+    }
+
+    if (!pair) {
+      throw new Error('Missing cached pixel buffers for diff request.');
+    }
+
     const result = comparePixelBuffers(
-      new Uint8ClampedArray(baseline),
-      new Uint8ClampedArray(actual),
-      width,
-      height,
+      pair.baseline,
+      pair.actual,
+      pair.width,
+      pair.height,
       options,
     );
     const diffDataBuffer =

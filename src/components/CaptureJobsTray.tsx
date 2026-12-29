@@ -73,7 +73,7 @@ export function CaptureJobsTray({
   useEffect(() => {
     if (activeCount === 0) return;
     setNow(Date.now());
-    const id = window.setInterval(() => setNow(Date.now()), 250);
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(id);
   }, [activeCount]);
 

@@ -7,3 +7,4 @@ export { HeroDiffShowcase } from '@/src/components/landing/HeroDiffShowcase';
 export { ParallaxCapabilities } from '@/src/components/landing/ParallaxCapabilities';
 export { CompetitiveMatrix } from '@/src/components/landing/CompetitiveMatrix';
 export { LocalDevSection } from '@/src/components/landing/LocalDevSection';
+export { LandingFooter } from '@/src/components/landing/LandingFooter';

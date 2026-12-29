@@ -22,7 +22,6 @@ import { Input } from '@/src/components/ui/input';
 import { Label } from '@/src/components/ui/label';
 import { ScrollArea } from '@/src/components/ui/scroll-area';
 import { Separator } from '@/src/components/ui/separator';
-import { Tabs, TabsList, TabsTrigger } from '@/src/components/ui/tabs';
 import {
   Tooltip,
   TooltipContent,
@@ -265,18 +264,31 @@ export function InspectorRail({
           )}
         </div>
 
-        <Tabs
-          value={sevFilter}
-          onValueChange={(v) => setSevFilter(v as 'all' | DefectSeverity)}
+        <div
+          role="group"
+          aria-label="Filter differences by severity"
+          className="grid w-full grid-cols-4 h-8 items-center rounded-md bg-muted p-0.5 text-muted-foreground"
         >
-          <TabsList className="w-full grid grid-cols-4 h-8">
-            {(['all', 'critical', 'major', 'minor'] as const).map((level) => (
-              <TabsTrigger key={level} value={level} className="capitalize text-[11px] px-1">
+          {(['all', 'critical', 'major', 'minor'] as const).map((level) => {
+            const active = sevFilter === level;
+            return (
+              <button
+                key={level}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setSevFilter(level)}
+                className={cn(
+                  'inline-flex h-7 items-center justify-center rounded-sm capitalize text-[11px] font-medium px-1 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+                  active
+                    ? 'bg-card text-foreground shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
                 {level}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       <ScrollArea className="flex-1 min-h-0">

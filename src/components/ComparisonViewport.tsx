@@ -601,6 +601,10 @@ export function ComparisonViewport({
                   {run.baselineSrc ? (
                     <img
                       src={run.baselineSrc}
+                      width={run.width}
+                      height={run.height}
+                      fetchPriority="high"
+                      decoding="async"
                       alt="Baseline design snapshot"
                       className="block w-full h-auto select-none"
                       draggable={false}
@@ -650,6 +654,9 @@ export function ComparisonViewport({
                   {run.actualSrc ? (
                     <img
                       src={run.actualSrc}
+                      width={run.width}
+                      height={run.height}
+                      decoding="async"
                       alt="Actual rendered snapshot"
                       className="block w-full h-auto select-none"
                       draggable={false}
@@ -682,6 +689,9 @@ export function ComparisonViewport({
                     {diffDataUrl && (
                       <img
                         src={diffDataUrl}
+                        width={run.width}
+                        height={run.height}
+                        decoding="async"
                         alt="Highlighted pixel differences"
                         className="block w-full h-auto select-none"
                         draggable={false}
@@ -723,6 +733,9 @@ export function ComparisonViewport({
             <div ref={maskSurfaceRef} className="relative w-full" style={{ paddingTop: aspectPct }}>
               <img
                 src={run.actualSrc}
+                width={run.width}
+                height={run.height}
+                decoding="async"
                 alt="Actual rendered snapshot"
                 className="absolute inset-0 w-full h-full object-contain object-top pointer-events-none"
                 draggable={false}
@@ -733,6 +746,9 @@ export function ComparisonViewport({
               >
                 <img
                   src={run.baselineSrc}
+                  width={run.width}
+                  height={run.height}
+                  decoding="async"
                   alt="Baseline design snapshot"
                   className="w-full h-full object-contain object-top"
                   draggable={false}
@@ -792,12 +808,18 @@ export function ComparisonViewport({
           >
             <img
               src={run.baselineSrc}
+              width={run.width}
+              height={run.height}
+              decoding="async"
               alt="Baseline design snapshot"
               className="block w-full h-auto"
               draggable={false}
             />
             <img
               src={run.actualSrc}
+              width={run.width}
+              height={run.height}
+              decoding="async"
               alt="Actual overlay snapshot"
               className="absolute inset-0 w-full h-full object-cover pointer-events-none"
               style={{ opacity: overlayOpacity }}
@@ -837,6 +859,9 @@ export function ComparisonViewport({
             {diffDataUrl ? (
               <img
                 src={diffDataUrl}
+                width={run.width}
+                height={run.height}
+                decoding="async"
                 alt="Real-time pixel difference heatmap"
                 className="block w-full h-auto"
                 draggable={false}

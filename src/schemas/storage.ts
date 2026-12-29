@@ -20,6 +20,12 @@ export const runsListResponseSchema = z.object({
   error: z.string().optional(),
 });
 
+export const runUpsertResponseSchema = z.object({
+  ok: z.boolean(),
+  run: z.unknown().optional(),
+  error: z.string().optional(),
+});
+
 export const storageImportResponseSchema = z.object({
   ok: z.boolean(),
   importedRuns: z.number().int().min(0).default(0),

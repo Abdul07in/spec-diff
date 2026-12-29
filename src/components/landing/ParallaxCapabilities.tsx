@@ -3,9 +3,9 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
-import baselineGridImg from '@/src/assets/images/specdiff_diff_baseline_1798361935647.jpg';
-import xrayBlueprintImg from '@/src/assets/images/specdiff_diff_xray_1798361933126.jpg';
-import flowsDeviceImg from '@/src/assets/images/specdiff_flows_device_1798361934172.jpg';
+import baselineGridImg from '@/src/assets/images/specdiff_diff_baseline_1798361935647.webp';
+import xrayBlueprintImg from '@/src/assets/images/specdiff_diff_xray_1798361933126.webp';
+import flowsDeviceImg from '@/src/assets/images/specdiff_flows_device_1798361934172.webp';
 import { cn } from '@/src/lib/utils';
 
 interface Chapter {
@@ -16,6 +16,8 @@ interface Chapter {
   ctaLabel: string;
   ctaHref: string;
   imageSrc: string;
+  imageWidth: number;
+  imageHeight: number;
   imageAlt: string;
   caption: string;
   darkBackdrop?: boolean;
@@ -36,6 +38,8 @@ const CHAPTERS: Chapter[] = [
     ctaLabel: 'Open Compare Studio',
     ctaHref: '/studio?tab=compare',
     imageSrc: baselineGridImg.src,
+    imageWidth: baselineGridImg.width,
+    imageHeight: baselineGridImg.height,
     imageAlt: 'Minimalist Swiss grid geometry representing design-to-code visual alignment',
     caption: 'YIQ perceptual diff · Anti-aliasing filter · Mask regions',
   },
@@ -52,6 +56,8 @@ const CHAPTERS: Chapter[] = [
     ctaLabel: 'Try Browser X-Ray',
     ctaHref: '/studio?tab=xray',
     imageSrc: xrayBlueprintImg.src,
+    imageWidth: xrayBlueprintImg.width,
+    imageHeight: xrayBlueprintImg.height,
     imageAlt: 'Translucent smoked-glass wireframe structure illustrating live DOM layer inspection',
     caption: 'Live Chromium · Sync scroll · Computed CSS inspector',
     darkBackdrop: true,
@@ -70,6 +76,8 @@ const CHAPTERS: Chapter[] = [
     ctaLabel: 'Explore Automated Flows',
     ctaHref: '/studio?tab=flows',
     imageSrc: flowsDeviceImg.src,
+    imageWidth: flowsDeviceImg.width,
+    imageHeight: flowsDeviceImg.height,
     imageAlt: 'Laptop edge, aluminum engineering ruler, and drafting vellum on concrete desk',
     caption: 'Multi-step journeys · Auth headers · Playwright export',
   },
@@ -90,6 +98,10 @@ function ParallaxChapterImage({ chapter }: { chapter: Chapter }) {
         {!failed && (
           <img
             src={chapter.imageSrc}
+            width={chapter.imageWidth}
+            height={chapter.imageHeight}
+            loading="lazy"
+            decoding="async"
             alt={chapter.imageAlt}
             referrerPolicy="no-referrer"
             onError={() => setFailed(true)}

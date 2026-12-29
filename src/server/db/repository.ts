@@ -51,6 +51,34 @@ export async function listComparisonRuns(limit = 50): Promise<StoredRunRecord[]>
   return runs;
 }
 
+export async function listComparisonRunSummaries(limit = 50): Promise<StoredRunRecord[]> {
+  const safeLimit = Math.min(MAX_LIST_RUNS, Math.max(1, Math.round(limit)));
+  const { db } = getDatabase();
+  const rows = await db
+    .select({
+      id: comparisonRuns.id,
+      name: comparisonRuns.name,
+      status: comparisonRuns.status,
+      sourceType: comparisonRuns.sourceType,
+      mismatchPercent: comparisonRuns.mismatchPercent,
+      createdAt: comparisonRuns.createdAt,
+      updatedAt: comparisonRuns.updatedAt,
+    })
+    .from(comparisonRuns)
+    .orderBy(desc(comparisonRuns.createdAt))
+    .limit(safeLimit);
+
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    status: row.status,
+    sourceType: row.sourceType ?? undefined,
+    mismatchPercent: typeof row.mismatchPercent === 'number' ? row.mismatchPercent / 100 : undefined,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  }));
+}
+
 export async function upsertComparisonRun(record: StoredRunRecord): Promise<StoredRunRecord> {
   const { db } = getDatabase();
   const now = new Date().toISOString();

@@ -26,7 +26,6 @@ import {
 } from '@/src/components/ui/dialog';
 import { Separator } from '@/src/components/ui/separator';
 import { Slider } from '@/src/components/ui/slider';
-import { Tabs, TabsList, TabsTrigger } from '@/src/components/ui/tabs';
 import { Toggle } from '@/src/components/ui/toggle';
 import {
   Tooltip,
@@ -147,27 +146,34 @@ export function CompareWorkspace({
   return (
     <TooltipProvider>
       <div className="sticky top-14 z-20 bg-card border-b border-border px-3 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 shrink-0">
-        <Tabs
-          value={mode}
-          onValueChange={(v) => onChangeMode(v as ComparisonMode)}
-          className="w-full sm:w-auto min-w-0"
+        <div
+          role="group"
+          aria-label="Comparison view mode"
+          className="grid w-full grid-cols-4 sm:inline-flex sm:w-fit items-center rounded-md bg-muted p-0.5 text-muted-foreground min-w-0"
         >
-          <TabsList
-            aria-label="Comparison view mode"
-            className="grid w-full grid-cols-4 sm:inline-flex sm:w-fit"
-          >
-            {MODE_OPTIONS.map((opt) => {
-              const Icon = opt.icon;
-              return (
-                <TabsTrigger key={opt.id} value={opt.id} className="px-1.5 sm:px-2.5 text-[11px] sm:text-xs">
-                  <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-                  <span className="sm:hidden truncate">{opt.shortLabel}</span>
-                  <span className="hidden sm:inline">{opt.label}</span>
-                </TabsTrigger>
-              );
-            })}
-          </TabsList>
-        </Tabs>
+          {MODE_OPTIONS.map((opt) => {
+            const Icon = opt.icon;
+            const active = mode === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onChangeMode(opt.id)}
+                className={cn(
+                  'inline-flex items-center justify-center gap-1.5 rounded-sm px-1.5 sm:px-2.5 py-1 text-[11px] sm:text-xs font-medium whitespace-nowrap transition-colors outline-none cursor-pointer focus-visible:ring-2 focus-visible:ring-ring/50',
+                  active
+                    ? 'bg-card text-foreground shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+                <span className="sm:hidden truncate">{opt.shortLabel}</span>
+                <span className="hidden sm:inline">{opt.label}</span>
+              </button>
+            );
+          })}
+        </div>
 
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 w-full sm:w-auto">
           {mode === 'overlay' ? (
@@ -209,7 +215,7 @@ export function CompareWorkspace({
             </div>
           )}
 
-          <div className="flex items-center gap-1.5" role="group" aria-label="Diff highlight color">
+          <div className="flex items-center gap-1" role="group" aria-label="Diff highlight color">
             {(Object.keys(HIGHLIGHT_COLORS) as HighlightColorId[]).map((cid) => {
               const c = HIGHLIGHT_COLORS[cid];
               const selected = highlightId === cid;
@@ -221,14 +227,19 @@ export function CompareWorkspace({
                       aria-label={`Highlight color ${c.label}`}
                       aria-pressed={selected}
                       onClick={() => onChangeHighlightId(cid)}
-                      className={cn(
-                        'size-4 rounded-full transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
-                        selected
-                          ? 'ring-2 ring-offset-2 ring-foreground scale-105'
-                          : 'opacity-70 hover:opacity-100',
-                      )}
-                      style={{ backgroundColor: c.hex }}
-                    />
+                      className="inline-flex size-6 items-center justify-center rounded-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          'size-4 rounded-full transition-transform block',
+                          selected
+                            ? 'ring-2 ring-offset-2 ring-foreground scale-105'
+                            : 'opacity-75 hover:opacity-100',
+                        )}
+                        style={{ backgroundColor: c.hex }}
+                      />
+                    </button>
                   </TooltipTrigger>
                   <TooltipContent>{c.label}</TooltipContent>
                 </Tooltip>
@@ -264,7 +275,7 @@ export function CompareWorkspace({
               onPressedChange={(v) =>
                 onChangeDiffOptions((prev) => ({ ...prev, ignoreAntialiasing: v }))
               }
-              aria-label="Toggle anti-aliasing skip"
+              aria-label="AA Skip — ignore anti-aliasing"
             >
               <Sparkles className="size-3.5" aria-hidden="true" />
               AA Skip
@@ -275,7 +286,7 @@ export function CompareWorkspace({
               pressed={drawMaskMode}
               onPressedChange={onChangeDrawMaskMode}
               disabled={run.isLiveFrame}
-              aria-label="Toggle mask drawing tool"
+              aria-label="Mask Tool — draw ignore mask"
             >
               <SquareDashedMousePointer className="size-3.5" aria-hidden="true" />
               Mask Tool

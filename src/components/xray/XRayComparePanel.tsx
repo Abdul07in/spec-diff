@@ -337,6 +337,7 @@ export function XRayComparePanel({
     let cancelled = false;
     const tick = async () => {
       if (cancelled || pollBusyRef.current) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
       pollBusyRef.current = true;
       try {
         const tasks: Promise<unknown>[] = [];
@@ -351,12 +352,19 @@ export function XRayComparePanel({
         pollBusyRef.current = false;
       }
     };
+    const handleVisibility = () => {
+      if (typeof document !== 'undefined' && !document.hidden) {
+        void tick();
+      }
+    };
     const timer = window.setInterval(() => {
       void tick();
     }, LIVE_POLL_INTERVAL_MS);
+    document.addEventListener('visibilitychange', handleVisibility);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, [stage, sendSlotAction]);
 

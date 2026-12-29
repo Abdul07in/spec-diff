@@ -44,7 +44,9 @@ import {
   loadSavedRuns,
   saveRuns,
   syncRunsToServer,
+  upsertRunToServer,
 } from './utils/storage';
+import { evictDiffWorkerCache } from './utils/diffRunner';
 import { mergeRegionAnnotations } from './utils/issueExport';
 import { apiPost } from './lib/apiClient';
 import { buildStudioUrl, siteCaptureResponseSchema } from './schemas';
@@ -425,6 +427,7 @@ export default function App({
     const saved = loadSavedRuns();
     const requestedId = requestedRunIdRef.current;
     if (saved.length > 0) {
+      for (const r of saved) lastSyncedRunsRef.current.set(r.id, r);
       setRuns(saved);
       const target = (requestedId && saved.find((r) => r.id === requestedId)) || saved[0];
       setActiveRunId(target.id);
@@ -435,6 +438,7 @@ export default function App({
     // Hydrate durable history from SQLite (Zod-validated) and migrate legacy localStorage runs once.
     void loadRunsFromServer().then((serverRuns) => {
       if (!serverRuns || serverRuns.length === 0) return;
+      for (const r of serverRuns) lastSyncedRunsRef.current.set(r.id, r);
       setRuns((prev) => {
         const byId = new Map<string, RegressionRun>();
         for (const run of serverRuns) byId.set(run.id, run);
@@ -463,8 +467,30 @@ export default function App({
     setScriptOptions,
   ]);
 
+  const MAX_PIXEL_CACHE_ENTRIES = 6;
   const pixelCacheRef = useRef<Map<string, PixelCacheEntry>>(new Map());
+  const lastSyncedRunsRef = useRef<Map<string, RegressionRun>>(new Map());
   const abortControllersRef = useRef<Map<string, AbortController>>(new Map());
+
+  const setPixelCacheEntry = useCallback((runId: string, entry: PixelCacheEntry) => {
+    const cache = pixelCacheRef.current;
+    if (cache.has(runId)) {
+      cache.delete(runId);
+    } else if (cache.size >= MAX_PIXEL_CACHE_ENTRIES) {
+      const oldestKey = cache.keys().next().value;
+      if (oldestKey !== undefined) {
+        cache.delete(oldestKey);
+        evictDiffWorkerCache(oldestKey);
+      }
+    }
+    cache.set(runId, entry);
+  }, []);
+
+  const deletePixelCacheEntry = useCallback((runId: string) => {
+    pixelCacheRef.current.delete(runId);
+    evictDiffWorkerCache(runId);
+  }, []);
+
   const diffOptionsRef = useRef(diffOptions);
   diffOptionsRef.current = diffOptions;
   const highlightIdRef = useRef(highlightId);
@@ -524,8 +550,18 @@ export default function App({
   }, [activeRun, scriptOptions, activeTab]);
 
   const ensurePixelsLoaded = useCallback(async (run: RegressionRun) => {
-    const cached = pixelCacheRef.current.get(run.id);
-    if (cached) return cached;
+    const cache = pixelCacheRef.current;
+    const cached = cache.get(run.id);
+    if (cached && cached.baselineSrc === run.baselineSrc && cached.actualSrc === run.actualSrc) {
+      // Touch entry for LRU order
+      cache.delete(run.id);
+      cache.set(run.id, cached);
+      return cached;
+    }
+
+    if (cached) {
+      deletePixelCacheEntry(run.id);
+    }
 
     if (run.baselineSrc && run.actualSrc && !run.isLiveFrame) {
       const { rasterizePair } = await import('./utils/canvasHelpers');
@@ -535,14 +571,16 @@ export default function App({
         baselineSrc: run.baselineSrc,
         actualSrc: run.actualSrc,
       };
-      pixelCacheRef.current.set(run.id, entry);
+      setPixelCacheEntry(run.id, entry);
       return entry;
     }
 
     return null;
-  }, []);
+  }, [deletePixelCacheEntry, setPixelCacheEntry]);
 
   const activeMasksKey = activeRun ? JSON.stringify(activeRun.masks) : '';
+
+  const hasComputedInitialDiffRef = useRef(false);
 
   useEffect(() => {
     if (!activeRun || activeRun.isLiveFrame) {
@@ -554,7 +592,11 @@ export default function App({
     }
 
     let cancelled = false;
-    const timer = window.setTimeout(async () => {
+    let idleId: number | null = null;
+    let timerId: number | null = null;
+
+    const runDiffPass = async () => {
+      hasComputedInitialDiffRef.current = true;
       setComputing(true);
       try {
         const pixels = await ensurePixelsLoaded(activeRun);
@@ -577,6 +619,7 @@ export default function App({
           pixels.width,
           pixels.height,
           effectiveOptions,
+          { cacheKey: activeRun.id },
         );
         if (cancelled) return;
 
@@ -619,11 +662,29 @@ export default function App({
       } finally {
         if (!cancelled) setComputing(false);
       }
-    }, 40);
+    };
+
+    if (!hasComputedInitialDiffRef.current && typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+      idleId = (window as Window & { requestIdleCallback: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback(
+        () => {
+          if (!cancelled) void runDiffPass();
+        },
+        { timeout: 1500 },
+      );
+    } else {
+      timerId = window.setTimeout(() => {
+        if (!cancelled) void runDiffPass();
+      }, hasComputedInitialDiffRef.current ? 40 : 250);
+    }
 
     return () => {
       cancelled = true;
-      window.clearTimeout(timer);
+      if (idleId !== null && typeof window !== 'undefined' && 'cancelIdleCallback' in window) {
+        (window as Window & { cancelIdleCallback: (id: number) => void }).cancelIdleCallback(idleId);
+      }
+      if (timerId !== null) {
+        window.clearTimeout(timerId);
+      }
     };
   }, [
     activeRun?.id,
@@ -642,7 +703,28 @@ export default function App({
     if (!hydrated) return;
     const t = window.setTimeout(() => {
       saveRuns(runs);
-      void syncRunsToServer(runs);
+
+      // Persist only changed or added runs instead of re-uploading all 25 runs + screenshots.
+      const synced = lastSyncedRunsRef.current;
+      const dirty: RegressionRun[] = [];
+      const currentIds = new Set<string>();
+      for (const run of runs) {
+        currentIds.add(run.id);
+        if (synced.get(run.id) !== run) {
+          dirty.push(run);
+        }
+      }
+      for (const id of Array.from(synced.keys())) {
+        if (!currentIds.has(id)) synced.delete(id);
+      }
+      if (dirty.length === 1) {
+        const target = dirty[0];
+        synced.set(target.id, target);
+        void upsertRunToServer(target);
+      } else if (dirty.length > 1) {
+        for (const run of dirty) synced.set(run.id, run);
+        void syncRunsToServer(dirty);
+      }
     }, 300);
     return () => window.clearTimeout(t);
   }, [runs, hydrated]);
@@ -733,7 +815,8 @@ export default function App({
     if (runningJobs.length > 0) {
       setCaptureJobs((prev) => prev.filter((j) => j.runId !== runId));
     }
-    pixelCacheRef.current.delete(runId);
+    deletePixelCacheEntry(runId);
+    lastSyncedRunsRef.current.delete(runId);
     setRuns((prev) => {
       const next = prev.filter((r) => r.id !== runId);
       if (runId === activeRunId && next.length > 0) {
@@ -912,7 +995,8 @@ export default function App({
         );
         if (signal.aborted) return;
 
-        pixelCacheRef.current.set(job.runId, {
+        evictDiffWorkerCache(job.runId);
+        setPixelCacheEntry(job.runId, {
           ...raster,
           baselineSrc,
           actualSrc,
@@ -1280,7 +1364,7 @@ export default function App({
       },
     );
 
-    pixelCacheRef.current.set(id, {
+    setPixelCacheEntry(id, {
       ...raster,
       baselineSrc: payload.baselineSrc,
       actualSrc: payload.actualSrc,
@@ -1386,7 +1470,7 @@ export default function App({
     }));
 
     if (imagesChanged || payload.recaptureAfterSave) {
-      pixelCacheRef.current.delete(payload.runId);
+      deletePixelCacheEntry(payload.runId);
     }
 
     if (hasBothImages && !payload.recaptureAfterSave) {
@@ -1408,7 +1492,8 @@ export default function App({
           masks: existing.masks,
         },
       );
-      pixelCacheRef.current.set(payload.runId, {
+      evictDiffWorkerCache(payload.runId);
+      setPixelCacheEntry(payload.runId, {
         ...raster,
         baselineSrc: payload.baselineSrc,
         actualSrc: payload.actualSrc,

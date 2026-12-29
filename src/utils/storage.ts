@@ -2,6 +2,7 @@ import { apiGet, apiPost } from '../lib/apiClient';
 import {
   parseValidRuns,
   runsListResponseSchema,
+  runUpsertResponseSchema,
   storageImportResponseSchema,
 } from '../schemas';
 import type { RegressionRun } from '../types/diff';
@@ -113,6 +114,15 @@ export async function syncRunsToServer(runs: RegressionRun[]): Promise<void> {
       version: 1,
       runs: userRuns.map(toServerRecord),
     });
+  } catch {
+    // Offline fallback cache in localStorage already holds the latest snapshot.
+  }
+}
+
+export async function upsertRunToServer(run: RegressionRun): Promise<void> {
+  if (typeof window === 'undefined' || !isUserRun(run)) return;
+  try {
+    await apiPost('/api/runs', runUpsertResponseSchema, toServerRecord(run));
   } catch {
     // Offline fallback cache in localStorage already holds the latest snapshot.
   }
