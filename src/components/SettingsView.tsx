@@ -12,6 +12,7 @@ import {
   LogOut,
   Monitor,
   Moon,
+  Ruler,
   ShieldCheck,
   SlidersHorizontal,
   Sun,
@@ -32,12 +33,16 @@ import {
 } from '@/src/components/ui/card';
 import { Input } from '@/src/components/ui/input';
 import { Label } from '@/src/components/ui/label';
+import { RadioGroup, RadioGroupItem } from '@/src/components/ui/radio-group';
 import { Separator } from '@/src/components/ui/separator';
 import { Slider } from '@/src/components/ui/slider';
 import { Switch } from '@/src/components/ui/switch';
+import { Tabs, TabsList, TabsTrigger } from '@/src/components/ui/tabs';
 import { cn } from '@/src/lib/utils';
 import { isTrustedOAuthOrigin } from '../lib/oauthOrigin';
 import { useTheme, type ThemeMode } from './ThemeProvider';
+import { useUnit } from './UnitProvider';
+import { formatPair, type LengthUnit } from '../utils/units';
 import { PWAInstallButton } from './PWAInstallButton';
 import { LocalStorageCard } from './settings/LocalStorageCard';
 import type { DiffOptions, FigmaAuthStatus } from '../types/diff';
@@ -80,6 +85,7 @@ export function SettingsView({
   localTargetsEnabled = false,
 }: SettingsViewProps) {
   const { theme, resolvedTheme, setTheme } = useTheme();
+  const { unit, remBase, setUnit, setRemBase } = useUnit();
   const [connecting, setConnecting] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -248,7 +254,12 @@ export function SettingsView({
           </div>
         </CardHeader>
         <CardContent className="pt-5">
-          <div className="grid grid-cols-3 gap-2.5" role="radiogroup" aria-label="Color theme">
+          <RadioGroup
+            value={theme}
+            onValueChange={(val) => setTheme(val as ThemeMode)}
+            aria-label="Color theme"
+            className="grid grid-cols-3 gap-2.5"
+          >
             {(
               [
                 { id: 'light', label: 'Light', desc: 'Crisp bright studio', icon: Sun },
@@ -259,15 +270,12 @@ export function SettingsView({
               const Icon = opt.icon;
               const selected = theme === opt.id;
               return (
-                <button
+                <RadioGroupItem
                   key={opt.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
+                  value={opt.id}
                   data-testid={`theme-option-${opt.id}`}
-                  onClick={() => setTheme(opt.id)}
                   className={cn(
-                    'flex flex-col items-start gap-1.5 rounded-lg border p-3 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    'flex flex-col items-start gap-1.5 rounded-lg border p-3 text-left transition-colors',
                     selected
                       ? 'border-primary bg-accent text-accent-foreground'
                       : 'border-border bg-card text-foreground hover:bg-muted/60',
@@ -285,9 +293,102 @@ export function SettingsView({
                   >
                     {opt.desc}
                   </span>
-                </button>
+                </RadioGroupItem>
               );
             })}
+          </RadioGroup>
+        </CardContent>
+      </Card>
+
+      {/* Units & Measurements Card */}
+      <Card className="gap-0 overflow-hidden shadow-xs">
+        <CardHeader className="border-b border-border pb-4">
+          <div className="flex items-center gap-3">
+            <div className="size-9 rounded-md bg-muted border border-border flex items-center justify-center shrink-0">
+              <Ruler className="size-4 text-foreground" aria-hidden="true" />
+            </div>
+            <div>
+              <CardTitle className="text-[15px]">Units &amp; Measurements</CardTitle>
+              <CardDescription className="text-xs mt-1">
+                Display coordinates, dimensions, spacing, and exported prompts in pixels or rem.
+              </CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="pt-5 space-y-4">
+          <RadioGroup
+            value={unit}
+            onValueChange={(val) => setUnit(val as LengthUnit)}
+            aria-label="Measurement unit"
+            className="grid grid-cols-1 sm:grid-cols-2 gap-2.5"
+          >
+            {(
+              [
+                {
+                  id: 'px',
+                  label: 'Pixels (px)',
+                  desc: 'Exact raw screen pixels (e.g. 1280×760px)',
+                },
+                {
+                  id: 'rem',
+                  label: 'REM (rem)',
+                  desc: `Relative to root font size (e.g. ${formatPair(1280, 760, 'rem', '×', remBase)})`,
+                },
+              ] as { id: LengthUnit; label: string; desc: string }[]
+            ).map((opt) => {
+              const selected = unit === opt.id;
+              return (
+                <RadioGroupItem
+                  key={opt.id}
+                  value={opt.id}
+                  data-testid={`unit-option-${opt.id}`}
+                  className={cn(
+                    'flex flex-col items-start gap-1 rounded-lg border p-3 text-left transition-colors',
+                    selected
+                      ? 'border-primary bg-accent text-accent-foreground'
+                      : 'border-border bg-card text-foreground hover:bg-muted/60',
+                  )}
+                >
+                  <span className="font-mono text-[13px] font-semibold">{opt.label}</span>
+                  <span
+                    className={cn(
+                      'text-[11px] leading-snug',
+                      selected ? 'text-accent-foreground/85' : 'text-muted-foreground',
+                    )}
+                  >
+                    {opt.desc}
+                  </span>
+                </RadioGroupItem>
+              );
+            })}
+          </RadioGroup>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/35 px-3.5 py-2.5">
+            <div className="min-w-0">
+              <Label htmlFor="pref-rem-base" className="text-[13px] font-medium text-foreground">
+                Root font size (1rem base)
+              </Label>
+              <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">
+                Used for converting between px and rem · 16px = {(16 / remBase).toFixed(3).replace(/\.?0+$/, '')}rem
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <Input
+                id="pref-rem-base"
+                data-testid="rem-base-input"
+                type="number"
+                min={8}
+                max={32}
+                step={1}
+                value={remBase}
+                onChange={(e) => {
+                  const val = Number(e.target.value);
+                  if (Number.isFinite(val)) setRemBase(val);
+                }}
+                className="w-20 h-8 font-mono text-xs tabular-nums text-right"
+              />
+              <span className="font-mono text-xs text-muted-foreground">px</span>
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -641,32 +742,28 @@ export function SettingsView({
                 <Terminal className="size-3.5 text-primary" aria-hidden="true" />
                 Launch locally to test your ports
               </div>
-              <div
-                className="inline-flex rounded-md border border-border bg-muted/50 p-0.5"
-                role="tablist"
-                aria-label="Operating system command"
+              <Tabs
+                value={osTab}
+                onValueChange={(val) => {
+                  setOsTab(val as LocalOsTab);
+                  setCopiedLocalCmd(false);
+                }}
               >
-                {(Object.keys(LOCAL_COMMANDS) as LocalOsTab[]).map((key) => (
-                  <button
-                    key={key}
-                    type="button"
-                    role="tab"
-                    aria-selected={osTab === key}
-                    onClick={() => {
-                      setOsTab(key);
-                      setCopiedLocalCmd(false);
-                    }}
-                    className={cn(
-                      'px-2.5 py-1 text-[11px] font-medium rounded-sm transition-colors cursor-pointer',
-                      osTab === key
-                        ? 'bg-background text-foreground shadow-xs'
-                        : 'text-muted-foreground hover:text-foreground',
-                    )}
-                  >
-                    {LOCAL_COMMANDS[key].label}
-                  </button>
-                ))}
-              </div>
+                <TabsList
+                  className="h-auto rounded-md border border-border bg-muted/50 p-0.5"
+                  aria-label="Operating system command"
+                >
+                  {(Object.keys(LOCAL_COMMANDS) as LocalOsTab[]).map((key) => (
+                    <TabsTrigger
+                      key={key}
+                      value={key}
+                      className="px-2.5 py-1 text-[11px] data-[state=active]:bg-background"
+                    >
+                      {LOCAL_COMMANDS[key].label}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              </Tabs>
             </div>
 
             <div className="flex items-center gap-2">

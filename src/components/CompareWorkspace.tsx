@@ -27,6 +27,7 @@ import {
 import { Separator } from '@/src/components/ui/separator';
 import { Slider } from '@/src/components/ui/slider';
 import { Toggle } from '@/src/components/ui/toggle';
+import { ToggleGroup, ToggleGroupItem } from '@/src/components/ui/toggle-group';
 import {
   Tooltip,
   TooltipContent,
@@ -38,6 +39,8 @@ import { ComparisonViewport } from './ComparisonViewport';
 import { CompareStatusStrip } from './CompareStatusStrip';
 import { InspectorRail, type RegionAnnotationPatch } from './InspectorRail';
 import { ComparisonModeSwitcher } from './shared/ComparisonPrimitives';
+import { FixPromptDialog } from './shared/FixPromptDialog';
+import { UnitToggle } from './shared/UnitToggle';
 import {
   HIGHLIGHT_COLORS,
   type CaptureJob,
@@ -143,6 +146,7 @@ export function CompareWorkspace({
   const [syncScroll, setSyncScroll] = useState(true);
   const [fullPageCompact, setFullPageCompact] = useState(true);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [fixPromptOpen, setFixPromptOpen] = useState(false);
   const isTallPage = run.captureMode === 'full-page' || run.height > run.width * 1.15;
 
   const selectedRegion = selectedRegionId
@@ -151,88 +155,76 @@ export function CompareWorkspace({
 
   const focusHudControls = focusMode ? (
     <>
-      <div
-        role="group"
+      <ToggleGroup
+        type="single"
+        value={mode}
+        onValueChange={(val) => {
+          if (val) onChangeMode(val as ComparisonMode);
+        }}
         aria-label="Comparison view mode"
         className="flex items-center gap-0.5 rounded-md bg-muted/80 p-0.5"
       >
         {MODE_OPTIONS.map((opt) => {
           const Icon = opt.icon;
-          const active = mode === opt.id;
           return (
-            <button
+            <ToggleGroupItem
               key={opt.id}
-              type="button"
-              aria-pressed={active}
+              value={opt.id}
+              variant="default"
+              size="sm"
               aria-label={opt.label}
               title={opt.label}
-              onClick={() => onChangeMode(opt.id)}
-              className={cn(
-                'inline-flex h-6 items-center gap-1 rounded px-1.5 text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap',
-                active
-                  ? 'bg-card text-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
+              className="h-6 gap-1 rounded px-1.5 text-[11px] data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs"
             >
               <Icon className="size-3.5 shrink-0" aria-hidden="true" />
               <span className="hidden md:inline">{opt.shortLabel}</span>
-            </button>
+            </ToggleGroupItem>
           );
         })}
-      </div>
+      </ToggleGroup>
       <span className="mx-0.5 h-4 w-px bg-border shrink-0" aria-hidden="true" />
-      <button
-        type="button"
-        aria-pressed={showBoxes}
+      <Toggle
+        pressed={showBoxes}
+        onPressedChange={onChangeShowBoxes}
+        variant="default"
+        size="sm"
         aria-label="Toggle difference boxes"
         title="Toggle difference boxes (B)"
-        onClick={() => onChangeShowBoxes(!showBoxes)}
-        className={cn(
-          'inline-flex size-7 items-center justify-center rounded-md transition-colors cursor-pointer shrink-0',
-          showBoxes
-            ? 'bg-accent text-accent-foreground'
-            : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-        )}
+        className="size-7 px-0 shrink-0"
       >
         <BoxSelect className="size-3.5" aria-hidden="true" />
-      </button>
-      <button
-        type="button"
-        aria-pressed={diffOptions.ignoreAntialiasing}
-        aria-label="AA Skip — ignore anti-aliasing"
-        title="AA Skip — ignore anti-aliasing"
-        onClick={() =>
+      </Toggle>
+      <Toggle
+        pressed={diffOptions.ignoreAntialiasing}
+        onPressedChange={() =>
           onChangeDiffOptions((prev) => ({
             ...prev,
             ignoreAntialiasing: !prev.ignoreAntialiasing,
           }))
         }
-        className={cn(
-          'inline-flex size-7 items-center justify-center rounded-md transition-colors cursor-pointer shrink-0',
-          diffOptions.ignoreAntialiasing
-            ? 'bg-accent text-accent-foreground'
-            : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-        )}
+        variant="default"
+        size="sm"
+        aria-label="AA Skip — ignore anti-aliasing"
+        title="AA Skip — ignore anti-aliasing"
+        className="size-7 px-0 shrink-0"
       >
         <Sparkles className="size-3.5" aria-hidden="true" />
-      </button>
+      </Toggle>
       {!run.isLiveFrame && (
-        <button
-          type="button"
-          aria-pressed={drawMaskMode}
+        <Toggle
+          pressed={drawMaskMode}
+          onPressedChange={onChangeDrawMaskMode}
+          variant="default"
+          size="sm"
           aria-label="Mask Tool — draw ignore mask"
           title="Mask Tool — draw ignore mask (M)"
-          onClick={() => onChangeDrawMaskMode(!drawMaskMode)}
-          className={cn(
-            'inline-flex size-7 items-center justify-center rounded-md transition-colors cursor-pointer shrink-0',
-            drawMaskMode
-              ? 'bg-primary text-primary-foreground'
-              : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-          )}
+          className="size-7 px-0 shrink-0 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
         >
           <SquareDashedMousePointer className="size-3.5" aria-hidden="true" />
-        </button>
+        </Toggle>
       )}
+      <span className="mx-0.5 h-4 w-px bg-border shrink-0" aria-hidden="true" />
+      <UnitToggle size="xs" testId="focus-unit-toggle" />
     </>
   ) : undefined;
 
@@ -288,19 +280,27 @@ export function CompareWorkspace({
             </div>
           )}
 
-          <div className="flex items-center gap-1" role="group" aria-label="Diff highlight color">
+          <ToggleGroup
+            type="single"
+            value={highlightId}
+            onValueChange={(val) => {
+              if (val) onChangeHighlightId(val as HighlightColorId);
+            }}
+            aria-label="Diff highlight color"
+            className="flex items-center gap-1"
+          >
             {(Object.keys(HIGHLIGHT_COLORS) as HighlightColorId[]).map((cid) => {
               const c = HIGHLIGHT_COLORS[cid];
               const selected = highlightId === cid;
               return (
                 <Tooltip key={cid}>
                   <TooltipTrigger asChild>
-                    <button
-                      type="button"
+                    <ToggleGroupItem
+                      value={cid}
+                      variant="default"
+                      size="sm"
                       aria-label={`Highlight color ${c.label}`}
-                      aria-pressed={selected}
-                      onClick={() => onChangeHighlightId(cid)}
-                      className="inline-flex size-6 items-center justify-center rounded-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
+                      className="size-6 rounded-full p-0 hover:bg-transparent data-[state=on]:bg-transparent"
                     >
                       <span
                         aria-hidden="true"
@@ -312,13 +312,13 @@ export function CompareWorkspace({
                         )}
                         style={{ backgroundColor: c.hex }}
                       />
-                    </button>
+                    </ToggleGroupItem>
                   </TooltipTrigger>
                   <TooltipContent>{c.label}</TooltipContent>
                 </Tooltip>
               );
             })}
-          </div>
+          </ToggleGroup>
 
           <Separator orientation="vertical" className="h-5 hidden sm:block" />
 
@@ -421,6 +421,8 @@ export function CompareWorkspace({
               <Plus className="size-3" />
             </Button>
           </div>
+
+          <UnitToggle testId="compare-unit-toggle" />
         </div>
       </div>
       )}
@@ -461,6 +463,7 @@ export function CompareWorkspace({
               selectedRegion={selectedRegion}
               onSelectRegion={onSelectRegion}
               onOpenInXRay={onOpenInXRay}
+              onOpenFixPrompt={() => setFixPromptOpen(true)}
             />
           )}
         </div>
@@ -473,12 +476,34 @@ export function CompareWorkspace({
             onRemoveMask={onRemoveMask}
             onUpdateRegionAnnotation={onUpdateRegionAnnotation}
             onOpenInXRay={onOpenInXRay}
+            onOpenFixPrompt={(region) => {
+              onSelectRegion(region.id);
+              setFixPromptOpen(true);
+            }}
             antialiasedPixels={antialiasedPixels}
             ignoredPixels={ignoredPixels}
             durationMs={durationMs}
           />
         )}
       </main>
+
+      <FixPromptDialog
+        open={fixPromptOpen && Boolean(selectedRegion)}
+        onOpenChange={setFixPromptOpen}
+        title={run.title}
+        suite={run.suite}
+        baselineLabel={run.baselineMeta.name}
+        baselineUrl={run.baselineMeta.url}
+        actualLabel={run.actualMeta.name}
+        actualUrl={run.actualMeta.url}
+        baselineSrc={run.baselineSrc}
+        actualSrc={run.actualSrc}
+        diffSrc={diffDataUrl || undefined}
+        imageWidth={run.width}
+        imageHeight={run.height}
+        region={selectedRegion}
+        targetSelector={run.targetSelector}
+      />
 
       <Dialog open={shortcutsOpen} onOpenChange={setShortcutsOpen}>
         <DialogContent className="max-w-sm">

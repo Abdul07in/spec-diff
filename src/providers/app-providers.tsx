@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { ThemeProvider } from '@/src/components/ThemeProvider';
+import { UnitProvider } from '@/src/components/UnitProvider';
 import { PwaManager } from '@/src/components/PwaManager';
 
 /**
@@ -11,8 +12,10 @@ import { PwaManager } from '@/src/components/PwaManager';
 export function AppProviders({ children }: { children: ReactNode }) {
   return (
     <ThemeProvider>
-      {children}
-      <PwaManager />
+      <UnitProvider>
+        {children}
+        <PwaManager />
+      </UnitProvider>
     </ThemeProvider>
   );
 }

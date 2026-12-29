@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { ToggleGroup, ToggleGroupItem } from '@/src/components/ui/toggle-group';
 import { cn } from '@/src/lib/utils';
 import {
   ComparisonModeSwitcher,
@@ -444,23 +445,27 @@ export function HeroDiffShowcase() {
                   live <span className="font-medium text-rose-700 dark:text-rose-300">{inspectDetail.updated}</span>
                 </span>
               </div>
-              <div className="flex items-center gap-1">
+              <ToggleGroup
+                type="single"
+                value={activeInspect}
+                onValueChange={(val) => {
+                  if (val) setActiveInspect(val as InspectTarget);
+                }}
+                aria-label="Inspect target"
+                className="flex items-center gap-1"
+              >
                 {(['price', 'spacing', 'button'] as InspectTarget[]).map((target) => (
-                  <button
+                  <ToggleGroupItem
                     key={target}
-                    type="button"
-                    onClick={() => setActiveInspect(target)}
-                    className={cn(
-                      'cursor-pointer rounded-md px-2 py-0.5 font-mono text-[10px] capitalize transition-colors',
-                      activeInspect === target
-                        ? 'bg-background text-primary shadow-xs ring-1 ring-primary/40 font-medium'
-                        : 'text-muted-foreground hover:bg-background/80 hover:text-foreground',
-                    )}
+                    value={target}
+                    variant="default"
+                    size="sm"
+                    className="h-auto rounded-md px-2 py-0.5 font-mono text-[10px] capitalize data-[state=on]:bg-background data-[state=on]:text-primary data-[state=on]:shadow-xs data-[state=on]:ring-1 data-[state=on]:ring-primary/40"
                   >
                     {target}
-                  </button>
+                  </ToggleGroupItem>
                 ))}
-              </div>
+              </ToggleGroup>
             </>
           ) : (
             <>

@@ -26,6 +26,7 @@ import {
   SplitStageHeader,
   useSplitDrag,
 } from './shared/ComparisonPrimitives';
+import { useUnit } from './UnitProvider';
 import type {
   CaptureJob,
   ComparisonMode,
@@ -95,6 +96,7 @@ export function ComparisonViewport({
   onToggleFocusMode,
   hudStart,
 }: ComparisonViewportProps) {
+  const { fmtPair } = useUnit();
   const [sliderPos, setSliderPos] = useState(50);
   const [draggingSlider, setDraggingSlider] = useState(false);
   const [sliderInteracted, setSliderInteracted] = useState(false);
@@ -436,7 +438,7 @@ export function ComparisonViewport({
                   </Button>
                 ) : (
                   <Badge variant="outline" className="font-mono text-[10px]">
-                    {run.width}×{run.height}
+                    {fmtPair(run.width, run.height)}
                   </Badge>
                 )}
               </figcaption>
@@ -580,7 +582,7 @@ export function ComparisonViewport({
                   Baseline · {run.baselineMeta.name}
                 </span>
                 <Badge variant="outline" className="font-mono text-[10px] tabular-nums shrink-0">
-                  {run.width}×{run.height}
+                  {fmtPair(run.width, run.height)}
                 </Badge>
               </figcaption>
               <div

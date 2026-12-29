@@ -3,6 +3,8 @@
 import type { ComponentType, KeyboardEvent, PointerEvent, RefObject } from 'react';
 import { useEffect } from 'react';
 import { MoveHorizontal } from 'lucide-react';
+import { Tabs, TabsList, TabsTrigger } from '@/src/components/ui/tabs';
+import { ToggleGroup, ToggleGroupItem } from '@/src/components/ui/toggle-group';
 import { cn } from '@/src/lib/utils';
 
 export interface ComparisonModeOption<T extends string = string> {
@@ -43,57 +45,95 @@ export function ComparisonModeSwitcher<T extends string>({
   );
   const count = Math.max(1, options.length);
 
-  return (
-    <div
-      role={role}
-      aria-label={ariaLabel}
+  const indicator = (
+    <span
+      aria-hidden="true"
       className={cn(
-        'relative grid items-center rounded-lg border border-border/80 bg-muted/80 p-0.5 text-muted-foreground',
-        className,
+        'pointer-events-none absolute bottom-0.5 left-0.5 top-0.5 rounded-md bg-card shadow-xs transition-transform duration-200 ease-out',
+        indicatorClassName,
       )}
+      style={{
+        width: `calc((100% - 4px) / ${count})`,
+        transform: `translateX(${activeIdx * 100}%)`,
+      }}
+    />
+  );
+
+  const wrapperClass = cn(
+    'relative grid items-center rounded-lg border border-border/80 bg-muted/80 p-0.5 text-muted-foreground h-auto gap-0',
+    className,
+  );
+
+  const renderLabel = (opt: ComparisonModeOption<T>) => {
+    const Icon = opt.icon;
+    return (
+      <>
+        {Icon && <Icon className="size-3.5 shrink-0" aria-hidden="true" />}
+        {opt.shortLabel ? (
+          <>
+            <span className="truncate sm:hidden">{opt.shortLabel}</span>
+            <span className="hidden sm:inline">{opt.label}</span>
+          </>
+        ) : (
+          <span>{opt.label}</span>
+        )}
+      </>
+    );
+  };
+
+  if (role === 'tablist') {
+    return (
+      <Tabs value={value} onValueChange={(v) => onChange(v as T)} className="gap-0">
+        <TabsList
+          aria-label={ariaLabel}
+          className={wrapperClass}
+          style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}
+        >
+          {indicator}
+          {options.map((opt) => (
+            <TabsTrigger
+              key={opt.id}
+              value={opt.id}
+              className={cn(
+                'relative z-10 rounded-md font-medium whitespace-nowrap transition-colors duration-150 bg-transparent data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-foreground',
+                size === 'sm' ? 'px-2 py-1 text-[11px] sm:px-3' : 'h-7 px-1.5 text-[11px] sm:px-2.5 sm:text-xs',
+              )}
+            >
+              {renderLabel(opt)}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
+    );
+  }
+
+  return (
+    <ToggleGroup
+      type="single"
+      value={value}
+      onValueChange={(v) => {
+        if (v) onChange(v as T);
+      }}
+      aria-label={ariaLabel}
+      className={wrapperClass}
       style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}
     >
-      <span
-        aria-hidden="true"
-        className={cn(
-          'pointer-events-none absolute bottom-0.5 left-0.5 top-0.5 rounded-md bg-card shadow-xs transition-transform duration-200 ease-out',
-          indicatorClassName,
-        )}
-        style={{
-          width: `calc((100% - 4px) / ${count})`,
-          transform: `translateX(${activeIdx * 100}%)`,
-        }}
-      />
-      {options.map((opt) => {
-        const Icon = opt.icon;
-        const active = value === opt.id;
-        return (
-          <button
-            key={opt.id}
-            type="button"
-            role={role === 'tablist' ? 'tab' : undefined}
-            aria-selected={role === 'tablist' ? active : undefined}
-            aria-pressed={role === 'group' ? active : undefined}
-            onClick={() => onChange(opt.id)}
-            className={cn(
-              'relative z-10 inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
-              size === 'sm' ? 'px-2 py-1 text-[11px] sm:px-3' : 'h-7 px-1.5 text-[11px] sm:px-2.5 sm:text-xs',
-              active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {Icon && <Icon className="size-3.5 shrink-0" aria-hidden="true" />}
-            {opt.shortLabel ? (
-              <>
-                <span className="truncate sm:hidden">{opt.shortLabel}</span>
-                <span className="hidden sm:inline">{opt.label}</span>
-              </>
-            ) : (
-              <span>{opt.label}</span>
-            )}
-          </button>
-        );
-      })}
-    </div>
+      {indicator}
+      {options.map((opt) => (
+        <ToggleGroupItem
+          key={opt.id}
+          value={opt.id}
+          variant="default"
+          size="sm"
+          className={cn(
+            'relative z-10 rounded-md font-medium whitespace-nowrap transition-colors duration-150 bg-transparent hover:bg-transparent data-[state=on]:bg-transparent data-[state=on]:text-foreground',
+            size === 'sm' ? 'px-2 py-1 text-[11px] sm:px-3' : 'h-7 px-1.5 text-[11px] sm:px-2.5 sm:text-xs',
+          )}
+        >
+          {renderLabel(opt)}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
   );
 }
 

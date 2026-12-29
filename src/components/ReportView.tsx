@@ -24,6 +24,7 @@ import {
 } from '@/src/components/ui/table';
 import { buildHtmlReport, buildJsonReport } from '../engine/reportGenerator';
 import { downloadTextFile } from '../utils/canvasHelpers';
+import { useUnit } from './UnitProvider';
 import type { RegressionRun } from '../types/diff';
 
 interface ReportViewProps {
@@ -58,6 +59,7 @@ export function ReportView({ run, diffDataUrl, generatedScript }: ReportViewProp
     toast.success('HTML report downloaded');
   };
 
+  const { fmt, fmtPair } = useUnit();
   const handleDownloadJson = () => {
     const json = buildJsonReport(run, generatedScript);
     downloadTextFile(json, `${slug}-report.json`, 'application/json;charset=utf-8');
@@ -70,7 +72,7 @@ export function ReportView({ run, diffDataUrl, generatedScript }: ReportViewProp
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-5">
         <div className="min-w-0">
           <div className="text-xs text-muted-foreground tabular-nums">
-            {run.suite} · {run.width}×{run.height}px · {new Date(run.createdAt).toLocaleString()}
+            {run.suite} · {fmtPair(run.width, run.height)} · {new Date(run.createdAt).toLocaleString()}
           </div>
           <h1 className="mt-1 font-display text-[22px] sm:text-[24px] font-bold tracking-tight text-foreground break-words">
             {run.title}
@@ -264,10 +266,10 @@ export function ReportView({ run, diffDataUrl, generatedScript }: ReportViewProp
                         </Badge>
                       </TableCell>
                       <TableCell className="font-mono text-xs tabular-nums text-muted-foreground whitespace-nowrap">
-                        {r.x}, {r.y}
+                        {fmt(r.x, { includeUnit: false })}, {fmt(r.y)}
                       </TableCell>
                       <TableCell className="font-mono text-xs tabular-nums text-muted-foreground whitespace-nowrap">
-                        {r.width} × {r.height}px
+                        {fmtPair(r.width, r.height, ' × ')}
                       </TableCell>
                       <TableCell className="px-4 text-right font-mono text-xs tabular-nums text-foreground whitespace-nowrap">
                         {r.pixelCount.toLocaleString()} ({r.areaPercent.toFixed(3)}%)

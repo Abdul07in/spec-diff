@@ -39,15 +39,25 @@ import { Badge } from '@/src/components/ui/badge';
 import { Button } from '@/src/components/ui/button';
 import { Card } from '@/src/components/ui/card';
 import { Input } from '@/src/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/src/components/ui/select';
 import { Separator } from '@/src/components/ui/separator';
 import { Tabs, TabsList, TabsTrigger } from '@/src/components/ui/tabs';
 import { Toggle } from '@/src/components/ui/toggle';
+import { ToggleGroup, ToggleGroupItem } from '@/src/components/ui/toggle-group';
 import { XRayAiPanel } from './xray/XRayAiPanel';
 import { XRayBoxModel } from './xray/XRayBoxModel';
 import { XRayComparePanel } from './xray/XRayComparePanel';
 import { XRayDomTree } from './xray/XRayDomTree';
 import { XRayOverlay } from './xray/XRayOverlay';
 import { InfiniteCanvas } from './InfiniteCanvas';
+import { UnitToggle } from './shared/UnitToggle';
+import { useUnit } from './UnitProvider';
 import { extractDomSnapshotInPage } from '@/src/utils/xrayDomExtractor';
 import {
   buildCombinedSnippet,
@@ -96,6 +106,7 @@ export function XRayView({
   focusMode = false,
   onToggleFocusMode,
 }: XRayViewProps) {
+  const { fmt, fmtPair, convertCss } = useUnit();
   const {
     workspaceMode,
     urlInput,
@@ -633,7 +644,7 @@ export function XRayView({
                   aria-hidden="true"
                 />
               )}
-              <span>{val}</span>
+              <span>{convertCss(val)}</span>
             </span>
           </div>
         ))}
@@ -666,7 +677,7 @@ export function XRayView({
                   {formatNodeLabel(selectedNode)}
                 </div>
                 <span className="font-mono text-[11px] text-muted-foreground shrink-0 tabular-nums">
-                  {Math.round(selectedNode.rect.width)}×{Math.round(selectedNode.rect.height)}
+                  {fmtPair(selectedNode.rect.width, selectedNode.rect.height)}
                 </span>
               </div>
 
@@ -746,7 +757,7 @@ export function XRayView({
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => void copyText(buildElementCssBlock(selectedNode, true), 'css')}
+                  onClick={() => void copyText(convertCss(buildElementCssBlock(selectedNode, true)), 'css')}
                   className="h-8 text-xs"
                 >
                   {copiedKey === 'css' ? (
@@ -801,13 +812,13 @@ export function XRayView({
               <Card className="p-2.5 gap-0.5 shadow-none bg-muted/40">
                 <div className="font-sans text-[11px] text-muted-foreground">Size</div>
                 <div className="text-foreground font-medium tabular-nums">
-                  {Math.round(selectedNode.rect.width)} × {Math.round(selectedNode.rect.height)} px
+                  {fmtPair(selectedNode.rect.width, selectedNode.rect.height, ' × ')}
                 </div>
               </Card>
               <Card className="p-2.5 gap-0.5 shadow-none bg-muted/40">
                 <div className="font-sans text-[11px] text-muted-foreground">Position</div>
                 <div className="text-foreground font-medium tabular-nums">
-                  x: {Math.round(selectedNode.rect.x)} · y: {Math.round(selectedNode.rect.y)}
+                  x: {fmt(selectedNode.rect.x, { includeUnit: false })} · y: {fmt(selectedNode.rect.y)}
                 </div>
               </Card>
             </div>
@@ -844,32 +855,32 @@ export function XRayView({
         return (
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <div className="inline-flex rounded-md border border-border bg-muted/60 p-0.5 text-[11px]">
-                <button
-                  type="button"
-                  onClick={() => setHtmlMode('outer')}
-                  className={cn(
-                    'rounded-sm px-2.5 py-1 font-medium cursor-pointer transition-colors',
-                    htmlMode === 'outer'
-                      ? 'bg-card text-foreground shadow-xs'
-                      : 'text-muted-foreground hover:text-foreground',
-                  )}
+              <ToggleGroup
+                type="single"
+                value={htmlMode}
+                onValueChange={(val) => {
+                  if (val === 'outer' || val === 'inner') setHtmlMode(val);
+                }}
+                aria-label="HTML mode"
+                className="inline-flex rounded-md border border-border bg-muted/60 p-0.5 gap-0"
+              >
+                <ToggleGroupItem
+                  value="outer"
+                  variant="default"
+                  size="sm"
+                  className="h-6 rounded-sm px-2.5 py-1 text-[11px] font-medium data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs"
                 >
                   outerHTML
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setHtmlMode('inner')}
-                  className={cn(
-                    'rounded-sm px-2.5 py-1 font-medium cursor-pointer transition-colors',
-                    htmlMode === 'inner'
-                      ? 'bg-card text-foreground shadow-xs'
-                      : 'text-muted-foreground hover:text-foreground',
-                  )}
+                </ToggleGroupItem>
+                <ToggleGroupItem
+                  value="inner"
+                  variant="default"
+                  size="sm"
+                  className="h-6 rounded-sm px-2.5 py-1 text-[11px] font-medium data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs"
                 >
                   innerHTML
-                </button>
-              </div>
+                </ToggleGroupItem>
+              </ToggleGroup>
               <Button
                 type="button"
                 variant="outline"
@@ -912,9 +923,16 @@ export function XRayView({
               />
             </div>
 
-            <div className="flex flex-wrap gap-1 border-b border-border pb-2">
+            <ToggleGroup
+              type="single"
+              value={styleSection}
+              onValueChange={(val) => {
+                if (val) setStyleSection(val as typeof styleSection);
+              }}
+              aria-label="Style section"
+              className="flex flex-wrap gap-1 w-full justify-start border-b border-border pb-2 rounded-none"
+            >
               {STYLE_SECTIONS.map((sec) => {
-                const active = styleSection === sec.id;
                 const count =
                   sec.id === 'rules'
                     ? selectedNode.matchedRules.length
@@ -928,23 +946,19 @@ export function XRayView({
                             ? selectedNode.pseudoAfter ? 1 : 0
                             : undefined;
                 return (
-                  <button
+                  <ToggleGroupItem
                     key={sec.id}
-                    type="button"
-                    onClick={() => setStyleSection(sec.id)}
-                    className={cn(
-                      'rounded-md px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer',
-                      active
-                        ? 'bg-accent text-accent-foreground border border-primary/25'
-                        : 'text-muted-foreground border border-transparent hover:bg-muted hover:text-foreground',
-                    )}
+                    value={sec.id}
+                    variant="default"
+                    size="sm"
+                    className="h-6 rounded-md px-2 py-1 text-[11px] font-medium border border-transparent data-[state=on]:bg-accent data-[state=on]:text-accent-foreground data-[state=on]:border-primary/25"
                   >
                     {sec.label}
                     {count !== undefined ? ` (${count})` : ''}
-                  </button>
+                  </ToggleGroupItem>
                 );
               })}
-            </div>
+            </ToggleGroup>
 
             {styleSection === 'computed' && renderCssTable(selectedNode.computedStyles)}
             {styleSection === 'variables' && renderCssTable(selectedNode.cssVariables)}
@@ -1155,22 +1169,24 @@ export function XRayView({
               </div>
               <div className="flex flex-wrap gap-1 rounded-md border border-border bg-muted/25 p-2">
                 {ancestorChain.map((anc, i) => (
-                  <button
+                  <Button
                     key={anc.id}
                     type="button"
+                    variant="outline"
+                    size="xs"
                     onClick={() => setSelectedNodeId(anc.id)}
                     onMouseEnter={() => setHoveredNodeId(anc.id)}
                     onMouseLeave={() => setHoveredNodeId(null)}
                     className={cn(
-                      'font-mono text-[11px] px-1.5 py-0.5 rounded-sm cursor-pointer transition-colors border',
+                      'h-6 font-mono text-[11px] px-1.5 py-0.5 rounded-sm',
                       i === ancestorChain.length - 1
                         ? 'bg-accent text-accent-foreground border-primary/30 font-medium'
-                        : 'bg-card text-muted-foreground border-border hover:text-foreground hover:bg-muted',
+                        : 'bg-card text-muted-foreground hover:text-foreground hover:bg-muted',
                     )}
                   >
                     {anc.tag}
                     {anc.domId ? `#${anc.domId}` : ''}
-                  </button>
+                  </Button>
                 ))}
               </div>
             </div>
@@ -1186,19 +1202,20 @@ export function XRayView({
               ) : (
                 <div className="divide-y divide-border rounded-md border border-border bg-card">
                   {children.map((ch) => (
-                    <button
+                    <Button
                       key={ch.id}
                       type="button"
+                      variant="ghost"
                       onClick={() => setSelectedNodeId(ch.id)}
                       onMouseEnter={() => setHoveredNodeId(ch.id)}
                       onMouseLeave={() => setHoveredNodeId(null)}
-                      className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 text-left font-mono text-[11px] hover:bg-muted/50 cursor-pointer"
+                      className="h-auto w-full flex items-center justify-between gap-2 rounded-none px-2.5 py-1.5 text-left font-mono text-[11px] font-normal hover:bg-muted/50"
                     >
                       <span className="text-primary truncate">{formatNodeLabel(ch)}</span>
                       <span className="text-muted-foreground shrink-0 tabular-nums">
                         {Math.round(ch.rect.width)}×{Math.round(ch.rect.height)}
                       </span>
-                    </button>
+                    </Button>
                   ))}
                 </div>
               )}
@@ -1215,19 +1232,20 @@ export function XRayView({
               ) : (
                 <div className="divide-y divide-border rounded-md border border-border bg-card">
                   {siblings.map((sib) => (
-                    <button
+                    <Button
                       key={sib.id}
                       type="button"
+                      variant="ghost"
                       onClick={() => setSelectedNodeId(sib.id)}
                       onMouseEnter={() => setHoveredNodeId(sib.id)}
                       onMouseLeave={() => setHoveredNodeId(null)}
-                      className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 text-left font-mono text-[11px] hover:bg-muted/50 cursor-pointer"
+                      className="h-auto w-full flex items-center justify-between gap-2 rounded-none px-2.5 py-1.5 text-left font-mono text-[11px] font-normal hover:bg-muted/50"
                     >
                       <span className="text-foreground truncate">{formatNodeLabel(sib)}</span>
                       <span className="text-muted-foreground shrink-0 tabular-nums">
                         {Math.round(sib.rect.width)}×{Math.round(sib.rect.height)}
                       </span>
-                    </button>
+                    </Button>
                   ))}
                 </div>
               )}
@@ -1368,18 +1386,22 @@ export function XRayView({
             </form>
 
             <div className="flex items-center gap-2 shrink-0">
-              <select
-                value={viewportId}
-                onChange={(e) => handleViewportChange(e.target.value)}
-                aria-label="Browser viewport size"
-                className="h-8 rounded-md border border-input bg-background px-2 text-xs font-mono text-foreground shadow-xs focus:outline-none focus:ring-2 focus:ring-ring"
-              >
-                {VIEWPORT_PRESETS.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.label}
-                  </option>
-                ))}
-              </select>
+              <Select value={viewportId} onValueChange={handleViewportChange}>
+                <SelectTrigger
+                  size="sm"
+                  aria-label="Browser viewport size"
+                  className="bg-background font-mono text-xs"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {VIEWPORT_PRESETS.map((v) => (
+                    <SelectItem key={v.id} value={v.id} className="font-mono text-xs">
+                      {v.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
 
               <Button
                 type="button"
@@ -1473,6 +1495,7 @@ export function XRayView({
                     <LayoutGrid className="size-3" aria-hidden="true" />
                     Flex/Grid
                   </Toggle>
+                  <UnitToggle testId="xray-unit-toggle" />
                   <Toggle
                     pressed={showBoxGuides}
                     onPressedChange={setShowBoxGuides}
@@ -1543,8 +1566,12 @@ export function XRayView({
             onToggleFocusMode={onToggleFocusMode}
             hudStart={
               focusMode ? (
-                <div
-                  role="group"
+                <ToggleGroup
+                  type="single"
+                  value={mode}
+                  onValueChange={(val) => {
+                    if (val) handleModeChange(val as typeof mode);
+                  }}
                   aria-label="Browser interaction and inspection mode"
                   className="flex items-center gap-0.5 rounded-md bg-muted/80 p-0.5"
                 >
@@ -1557,29 +1584,23 @@ export function XRayView({
                     ] as const
                   ).map((item) => {
                     const Icon = item.icon;
-                    const active = mode === item.id;
                     return (
-                      <button
+                      <ToggleGroupItem
                         key={item.id}
-                        type="button"
+                        value={item.id}
+                        variant="default"
+                        size="sm"
                         disabled={item.disabled}
-                        aria-pressed={active}
                         aria-label={item.label}
                         title={item.label}
-                        onClick={() => handleModeChange(item.id)}
-                        className={cn(
-                          'inline-flex h-6 items-center gap-1 rounded px-1.5 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap',
-                          active
-                            ? 'bg-card text-foreground shadow-xs'
-                            : 'text-muted-foreground hover:text-foreground',
-                        )}
+                        className="h-6 gap-1 rounded px-1.5 text-[11px] data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs"
                       >
                         <Icon className="size-3.5 shrink-0" aria-hidden="true" />
                         <span className="hidden md:inline">{item.label}</span>
-                      </button>
+                      </ToggleGroupItem>
                     );
                   })}
-                </div>
+                </ToggleGroup>
               ) : undefined
             }
             minHeightClass="min-h-[340px]"
@@ -1794,26 +1815,23 @@ export function XRayView({
             style={{ ['--xray-panel-w' as string]: `${panelWidth}px` }}
           >
             <div className="flex items-center border-b border-border bg-card shrink-0">
-              <div className="flex flex-1 min-w-0 items-center overflow-x-auto px-1.5 pt-1 gap-0.5">
-                {INSPECTOR_TABS.map((tab) => {
-                  const active = inspectorTab === tab.id;
-                  return (
-                    <button
+              <Tabs
+                value={inspectorTab}
+                onValueChange={(val) => setInspectorTab(val as typeof inspectorTab)}
+                className="flex-1 min-w-0 gap-0"
+              >
+                <TabsList className="h-auto w-full justify-start overflow-x-auto rounded-none bg-transparent px-1.5 pt-1 pb-0 gap-0.5">
+                  {INSPECTOR_TABS.map((tab) => (
+                    <TabsTrigger
                       key={tab.id}
-                      type="button"
-                      onClick={() => setInspectorTab(tab.id)}
-                      className={cn(
-                        'whitespace-nowrap px-2 py-1.5 text-[11px] font-medium border-b-2 transition-colors cursor-pointer shrink-0',
-                        active
-                          ? 'border-primary text-foreground'
-                          : 'border-transparent text-muted-foreground hover:text-foreground',
-                      )}
+                      value={tab.id}
+                      className="whitespace-nowrap rounded-none border-b-2 border-transparent px-2 py-1.5 text-[11px] font-medium shrink-0 data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-foreground"
                     >
                       {tab.label}
-                    </button>
-                  );
-                })}
-              </div>
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              </Tabs>
               <div className="flex items-center px-2 border-l border-border shrink-0">
                 <Button
                   type="button"

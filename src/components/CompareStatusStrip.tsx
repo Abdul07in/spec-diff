@@ -1,8 +1,10 @@
 'use client';
 
-import { ChevronLeft, ChevronRight, Crosshair, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Crosshair, Sparkles, X } from 'lucide-react';
+import { Button } from '@/src/components/ui/button';
 import { cn } from '@/src/lib/utils';
 import { ComparisonStatusShell } from './shared/ComparisonPrimitives';
+import { useUnit } from './UnitProvider';
 import type { ComparisonMode, DiffRegion, RegressionRun } from '../types/diff';
 
 interface CompareStatusStripProps {
@@ -11,6 +13,7 @@ interface CompareStatusStripProps {
   selectedRegion: DiffRegion | null;
   onSelectRegion: (id: string | null) => void;
   onOpenInXRay?: (url: string, selector?: string) => void;
+  onOpenFixPrompt?: () => void;
 }
 
 const MODE_HINTS: Record<ComparisonMode, string> = {
@@ -32,7 +35,9 @@ export function CompareStatusStrip({
   selectedRegion,
   onSelectRegion,
   onOpenInXRay,
+  onOpenFixPrompt,
 }: CompareStatusStripProps) {
+  const { fmtCoords, fmtPair } = useUnit();
   const activeIdx = selectedRegion
     ? run.regions.findIndex((r) => r.id === selectedRegion.id)
     : -1;
@@ -80,12 +85,8 @@ export function CompareStatusStrip({
           key={`sel-coords-${selectedRegion.id}`}
           className="animate-hero-overlay-in flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10px] text-muted-foreground tabular-nums"
         >
-          <span>
-            x:{selectedRegion.x} y:{selectedRegion.y}
-          </span>
-          <span>
-            {selectedRegion.width}&times;{selectedRegion.height}px
-          </span>
+          <span>{fmtCoords(selectedRegion.x, selectedRegion.y)}</span>
+          <span>{fmtPair(selectedRegion.width, selectedRegion.height)}</span>
           <span>
             &Delta;{' '}
             <span className="font-medium text-rose-700 dark:text-rose-300">
@@ -97,47 +98,68 @@ export function CompareStatusStrip({
         <div className="flex items-center gap-1 shrink-0">
           {run.regions.length > 1 && (
             <div className="mr-1 inline-flex items-center gap-0.5 rounded-md bg-background/80 p-0.5 ring-1 ring-border">
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon-xs"
                 onClick={() => stepRegion(-1)}
                 aria-label="Previous difference"
-                className="inline-flex size-6 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                className="size-6 rounded text-muted-foreground hover:bg-muted hover:text-foreground"
               >
                 <ChevronLeft className="size-3.5" aria-hidden="true" />
-              </button>
+              </Button>
               <span className="px-1 font-mono text-[10px] tabular-nums text-foreground">
                 {activeIdx + 1}/{run.regions.length}
               </span>
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon-xs"
                 onClick={() => stepRegion(1)}
                 aria-label="Next difference"
-                className="inline-flex size-6 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                className="size-6 rounded text-muted-foreground hover:bg-muted hover:text-foreground"
               >
                 <ChevronRight className="size-3.5" aria-hidden="true" />
-              </button>
+              </Button>
             </div>
           )}
 
-          {canOpenXRay && (
-            <button
+          {onOpenFixPrompt && (
+            <Button
               type="button"
+              size="xs"
+              onClick={onOpenFixPrompt}
+              data-testid="status-strip-fix-prompt-btn"
+              className="h-6 gap-1 rounded-md px-2 font-mono text-[10px]"
+            >
+              <Sparkles className="size-3" aria-hidden="true" />
+              Fix Prompt
+            </Button>
+          )}
+
+          {canOpenXRay && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="xs"
               onClick={() => onOpenInXRay?.(run.actualMeta.url!, selectedRegion.targetSelector)}
-              className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-md bg-primary/10 px-2 font-mono text-[10px] font-medium text-primary ring-1 ring-primary/35 transition-colors hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="h-6 gap-1 rounded-md bg-primary/10 px-2 font-mono text-[10px] text-primary ring-1 ring-primary/35 hover:bg-primary/20"
             >
               <Crosshair className="size-3" aria-hidden="true" />
               X-Ray
-            </button>
+            </Button>
           )}
 
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-xs"
             onClick={() => onSelectRegion(null)}
             aria-label="Clear selected difference"
-            className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-background/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            className="size-6 rounded-md text-muted-foreground hover:bg-background/80 hover:text-foreground"
           >
             <X className="size-3.5" aria-hidden="true" />
-          </button>
+          </Button>
         </div>
       </ComparisonStatusShell>
     );

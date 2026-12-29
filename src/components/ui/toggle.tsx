@@ -27,7 +27,7 @@ const toggleVariants = cva(
   },
 );
 
-export function Toggle({
+function Toggle({
   className,
   variant,
   size,
@@ -42,3 +42,5 @@ export function Toggle({
     />
   );
 }
+
+export { Toggle, toggleVariants };

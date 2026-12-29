@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { ArrowRight, ArrowUp, Moon, Sun } from 'lucide-react';
+import { Button } from '@/src/components/ui/button';
 import { useTheme } from '@/src/components/ThemeProvider';
 
 const PRODUCT_LINKS = [
@@ -103,12 +104,13 @@ export function LandingFooter() {
                   </Link>
                 </li>
                 <li>
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
                     onClick={toggleTheme}
                     aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
                     data-testid="landing-theme-toggle"
-                    className="inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+                    className="h-auto gap-2 p-0 text-sm font-normal text-muted-foreground hover:bg-transparent hover:text-foreground rounded-sm"
                   >
                     {isDark ? (
                       <Sun className="size-3.5" aria-hidden="true" />
@@ -116,17 +118,18 @@ export function LandingFooter() {
                       <Moon className="size-3.5" aria-hidden="true" />
                     )}
                     {isDark ? 'Light mode' : 'Dark mode'}
-                  </button>
+                  </Button>
                 </li>
                 <li>
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
                     onClick={scrollToTop}
-                    className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+                    className="h-auto gap-1.5 p-0 text-sm font-normal text-muted-foreground hover:bg-transparent hover:text-foreground rounded-sm"
                   >
                     Back to top
                     <ArrowUp className="size-3.5" aria-hidden="true" />
-                  </button>
+                  </Button>
                 </li>
               </ul>
             </div>

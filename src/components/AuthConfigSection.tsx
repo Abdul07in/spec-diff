@@ -15,6 +15,7 @@ import { Button } from '@/src/components/ui/button';
 import { Input } from '@/src/components/ui/input';
 import { Label } from '@/src/components/ui/label';
 import { Tabs, TabsList, TabsTrigger } from '@/src/components/ui/tabs';
+import { Textarea } from '@/src/components/ui/textarea';
 import {
   parseCookieLines,
   parseHeaderLines,
@@ -116,11 +117,12 @@ export function AuthConfigSection({
 
   return (
     <div className="rounded-lg border border-border bg-muted/20 overflow-hidden">
-      <button
+      <Button
         type="button"
+        variant="ghost"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 text-left hover:bg-muted/40 transition-colors cursor-pointer"
+        className="w-full h-auto justify-between gap-2 rounded-none px-3.5 py-2.5 text-left font-normal hover:bg-muted/40"
       >
         <span className="flex items-center gap-2 min-w-0">
           <Lock className="size-3.5 text-muted-foreground shrink-0" aria-hidden="true" />
@@ -137,7 +139,7 @@ export function AuthConfigSection({
         ) : (
           <ChevronDown className="size-4 text-muted-foreground shrink-0" aria-hidden="true" />
         )}
-      </button>
+      </Button>
 
       {open && (
         <div className="border-t border-border p-3.5 space-y-3 bg-card">
@@ -309,13 +311,13 @@ export function AuthConfigSection({
               <Label htmlFor="auth-cookies" className="text-xs">
                 Session Cookies (`name=value` per line or `;` separated)
               </Label>
-              <textarea
+              <Textarea
                 id="auth-cookies"
                 rows={3}
                 value={value.cookiesText}
                 onChange={(e) => onChange({ ...value, cookiesText: e.target.value })}
                 placeholder={'session_id=...\nauth_token=...'}
-                className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-xs font-mono shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="bg-transparent text-xs font-mono"
               />
             </div>
           )}
@@ -325,13 +327,13 @@ export function AuthConfigSection({
               <Label htmlFor="auth-headers" className="text-xs">
                 Request Headers (`Header-Name: value` per line)
               </Label>
-              <textarea
+              <Textarea
                 id="auth-headers"
                 rows={3}
                 value={value.headersText}
                 onChange={(e) => onChange({ ...value, headersText: e.target.value })}
                 placeholder={'Authorization: Bearer ...\nX-Preview-Key: ...'}
-                className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-xs font-mono shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="bg-transparent text-xs font-mono"
               />
             </div>
           )}
@@ -341,13 +343,13 @@ export function AuthConfigSection({
               <Label htmlFor="auth-storage" className="text-xs">
                 LocalStorage Entries (`key=value` per line)
               </Label>
-              <textarea
+              <Textarea
                 id="auth-storage"
                 rows={3}
                 value={value.storageText}
                 onChange={(e) => onChange({ ...value, storageText: e.target.value })}
                 placeholder={'access_token=...\napp_state=...'}
-                className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-xs font-mono shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="bg-transparent text-xs font-mono"
               />
             </div>
           )}

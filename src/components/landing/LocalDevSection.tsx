@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Check, Copy } from 'lucide-react';
+import { Button } from '@/src/components/ui/button';
+import { Tabs, TabsList, TabsTrigger } from '@/src/components/ui/tabs';
 import localDeskImg from '@/src/assets/images/specdiff_local_dev_desk_1798361935151.webp';
 import { cn } from '@/src/lib/utils';
 
@@ -108,42 +110,42 @@ export function LocalDevSection() {
             <div className="rounded-xl border border-white/15 bg-[#0e1729]/85 p-5 shadow-2xl backdrop-blur-md">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <span className="text-xs font-medium text-slate-200">Quick start command</span>
-                <div
-                  role="tablist"
-                  aria-label="Operating system command"
-                  className="inline-flex rounded-md border border-white/15 bg-white/5 p-0.5"
+                <Tabs
+                  value={osKey}
+                  onValueChange={(val) => {
+                    setOsKey(val as OsKey);
+                    setCopied(false);
+                  }}
                 >
-                  {(Object.keys(COMMANDS) as OsKey[]).map((key) => (
-                    <button
-                      key={key}
-                      type="button"
-                      role="tab"
-                      aria-selected={osKey === key}
-                      onClick={() => {
-                        setOsKey(key);
-                        setCopied(false);
-                      }}
-                      className={cn(
-                        'rounded-sm px-2.5 py-1 text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer',
-                        osKey === key
-                          ? 'bg-white text-slate-950'
-                          : 'text-slate-300 hover:text-white',
-                      )}
-                    >
-                      {COMMANDS[key].label}
-                    </button>
-                  ))}
-                </div>
+                  <TabsList
+                    aria-label="Operating system command"
+                    className="h-auto rounded-md border border-white/15 bg-white/5 p-0.5"
+                  >
+                    {(Object.keys(COMMANDS) as OsKey[]).map((key) => (
+                      <TabsTrigger
+                        key={key}
+                        value={key}
+                        className={cn(
+                          'rounded-sm px-2.5 py-1 text-[11px] font-medium whitespace-nowrap text-slate-300 hover:text-white data-[state=active]:bg-white data-[state=active]:text-slate-950',
+                        )}
+                      >
+                        {COMMANDS[key].label}
+                      </TabsTrigger>
+                    ))}
+                  </TabsList>
+                </Tabs>
               </div>
 
               <div className="mt-4 flex items-center gap-2 rounded-lg border border-white/10 bg-black/35 px-3.5 py-3">
                 <code className="flex-1 min-w-0 overflow-x-auto whitespace-nowrap font-mono text-xs text-indigo-200 sm:text-[13px]">
                   {COMMANDS[osKey].cmd}
                 </code>
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={handleCopy}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-white/20 bg-white/10 px-2.5 py-1.5 text-xs font-medium text-white shrink-0 transition-colors hover:bg-white/20 cursor-pointer"
+                  className="h-auto gap-1.5 rounded-md border border-white/20 bg-white/10 px-2.5 py-1.5 text-xs font-medium text-white shrink-0 hover:bg-white/20 hover:text-white"
                 >
                   {copied ? (
                     <Check className="size-3.5 text-emerald-300" aria-hidden="true" />
@@ -151,7 +153,7 @@ export function LocalDevSection() {
                     <Copy className="size-3.5" aria-hidden="true" />
                   )}
                   {copied ? 'Copied' : 'Copy'}
-                </button>
+                </Button>
               </div>
 
               <p className="mt-3 text-xs leading-relaxed text-slate-300/90">

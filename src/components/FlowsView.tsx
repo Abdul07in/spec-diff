@@ -30,6 +30,13 @@ import { Button } from '@/src/components/ui/button';
 import { Card } from '@/src/components/ui/card';
 import { Input } from '@/src/components/ui/input';
 import { Label } from '@/src/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/src/components/ui/select';
 import { Progress } from '@/src/components/ui/progress';
 import { Separator } from '@/src/components/ui/separator';
 import { Switch } from '@/src/components/ui/switch';
@@ -554,20 +561,27 @@ export function FlowsView({
                     <Badge variant="secondary" className="font-mono text-[10px] h-5 px-1.5 shrink-0">
                       {index + 1}
                     </Badge>
-                    <select
-                      aria-label={`Step ${index + 1} action`}
+                    <Select
                       value={step.action}
-                      onChange={(e) =>
-                        updateStep(step.id, { action: e.target.value as FlowStepAction })
+                      onValueChange={(val) =>
+                        updateStep(step.id, { action: val as FlowStepAction })
                       }
-                      className="h-8 flex-1 sm:flex-none sm:w-[152px] min-w-0 rounded-md border border-input bg-card px-2 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      {ALLOWED_FLOW_ACTIONS.map((a) => (
-                        <option key={a} value={a}>
-                          {ACTION_LABELS[a]}
-                        </option>
-                      ))}
-                    </select>
+                      <SelectTrigger
+                        size="sm"
+                        aria-label={`Step ${index + 1} action`}
+                        className="flex-1 sm:flex-none sm:w-[152px] min-w-0 font-medium"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {ALLOWED_FLOW_ACTIONS.map((a) => (
+                          <SelectItem key={a} value={a}>
+                            {ACTION_LABELS[a]}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
 
                   <div className="flex items-center gap-0.5 shrink-0 sm:order-3">

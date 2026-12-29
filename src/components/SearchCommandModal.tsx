@@ -21,12 +21,14 @@ import {
   Workflow,
   XCircle,
 } from 'lucide-react';
+import { Button } from '@/src/components/ui/button';
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogTitle,
 } from '@/src/components/ui/dialog';
+import { Input } from '@/src/components/ui/input';
 import { cn } from '@/src/lib/utils';
 import { createStarterFlowTemplates } from '../engine/flowHelpers';
 import { searchStudioItems } from '../utils/studioSearch';
@@ -230,7 +232,7 @@ export function SearchCommandModal({
         {/* Search input header */}
         <div className="flex items-center gap-3 border-b border-border px-4 py-3">
           <Search className="size-4 text-muted-foreground shrink-0" aria-hidden="true" />
-          <input
+          <Input
             ref={inputRef}
             type="text"
             value={query}
@@ -239,16 +241,18 @@ export function SearchCommandModal({
             placeholder="Search tests, reports, URLs, or jump to a section..."
             aria-label="Search tests, reports, URLs, or jump to a section"
             data-testid="command-search-input"
-            className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none"
+            className="h-auto flex-1 border-0 bg-transparent px-0 py-0 text-sm shadow-none focus-visible:border-0 focus-visible:ring-0"
           />
           {query && (
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="xs"
               onClick={() => setQuery('')}
-              className="text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer whitespace-nowrap"
+              className="h-6 px-2 text-xs text-muted-foreground hover:text-foreground"
             >
               Clear
-            </button>
+            </Button>
           )}
           <kbd className="hidden sm:inline-flex items-center rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground shrink-0">
             ESC
@@ -287,13 +291,14 @@ export function SearchCommandModal({
                             selected ? 'bg-accent text-accent-foreground' : 'hover:bg-muted/70',
                           )}
                         >
-                          <button
+                          <Button
                             type="button"
+                            variant="ghost"
                             onClick={() => {
                               onOpenRun(run.id, 'compare');
                               onClose();
                             }}
-                            className="flex min-w-0 flex-1 items-center gap-2.5 text-left cursor-pointer"
+                            className="h-auto flex min-w-0 flex-1 items-center justify-start gap-2.5 px-0 py-0 text-left font-normal whitespace-normal hover:bg-transparent"
                           >
                             <StatusIcon className={cn('size-4 shrink-0', st.cls)} aria-hidden="true" />
                             <div className="min-w-0 flex-1">
@@ -312,12 +317,14 @@ export function SearchCommandModal({
                                 <span>{run.width}×{run.height}</span>
                               </div>
                             </div>
-                          </button>
+                          </Button>
 
                           {/* Direct shortcuts to Report and Test Script */}
                           <div className="flex items-center gap-1 shrink-0">
-                            <button
+                            <Button
                               type="button"
+                              variant="ghost"
+                              size="xs"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 onOpenRun(run.id, 'report');
@@ -325,13 +332,15 @@ export function SearchCommandModal({
                               }}
                               title={`Open report for ${run.title}`}
                               aria-label={`Open report for ${run.title}`}
-                              className="inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium text-muted-foreground hover:bg-card hover:text-foreground transition-colors cursor-pointer"
+                              className="h-6 px-2 text-[11px] text-muted-foreground hover:bg-card hover:text-foreground gap-1"
                             >
                               <FileBarChart2 className="size-3.5" aria-hidden="true" />
                               <span className="hidden sm:inline">Report</span>
-                            </button>
-                            <button
+                            </Button>
+                            <Button
                               type="button"
+                              variant="ghost"
+                              size="xs"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 onOpenRun(run.id, 'scripts');
@@ -339,11 +348,11 @@ export function SearchCommandModal({
                               }}
                               title={`Open test script for ${run.title}`}
                               aria-label={`Open test script for ${run.title}`}
-                              className="inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium text-muted-foreground hover:bg-card hover:text-foreground transition-colors cursor-pointer"
+                              className="h-6 px-2 text-[11px] text-muted-foreground hover:bg-card hover:text-foreground gap-1"
                             >
                               <FileCode2 className="size-3.5" aria-hidden="true" />
                               <span className="hidden sm:inline">Script</span>
-                            </button>
+                            </Button>
                           </div>
                         </div>
                       );
@@ -364,17 +373,18 @@ export function SearchCommandModal({
                       const selected = idx === activeIndex;
                       const Icon = NAV_ICONS[item.id] ?? ScanSearch;
                       return (
-                        <button
+                        <Button
                           key={item.id}
                           type="button"
+                          variant="ghost"
                           onMouseEnter={() => setActiveIndex(idx)}
                           onClick={() => {
                             onSelectTab(item.id);
                             onClose();
                           }}
                           className={cn(
-                            'flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left transition-colors cursor-pointer',
-                            selected ? 'bg-accent text-accent-foreground' : 'hover:bg-muted/70',
+                            'flex h-auto w-full items-center justify-start gap-2.5 rounded-md px-2.5 py-2 text-left font-normal whitespace-normal',
+                            selected ? 'bg-accent text-accent-foreground hover:bg-accent' : 'hover:bg-muted/70',
                           )}
                         >
                           <Icon className="size-4 text-muted-foreground shrink-0" aria-hidden="true" />
@@ -387,7 +397,7 @@ export function SearchCommandModal({
                             </div>
                           </div>
                           <ArrowRight className="size-3.5 text-muted-foreground shrink-0" aria-hidden="true" />
-                        </button>
+                        </Button>
                       );
                     })}
                   </div>
@@ -405,17 +415,18 @@ export function SearchCommandModal({
                       const idx = nextIndex();
                       const selected = idx === activeIndex;
                       return (
-                        <button
+                        <Button
                           key={flow.id}
                           type="button"
+                          variant="ghost"
                           onMouseEnter={() => setActiveIndex(idx)}
                           onClick={() => {
                             onSelectTab('flows');
                             onClose();
                           }}
                           className={cn(
-                            'flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left transition-colors cursor-pointer',
-                            selected ? 'bg-accent text-accent-foreground' : 'hover:bg-muted/70',
+                            'flex h-auto w-full items-center justify-start gap-2.5 rounded-md px-2.5 py-2 text-left font-normal whitespace-normal',
+                            selected ? 'bg-accent text-accent-foreground hover:bg-accent' : 'hover:bg-muted/70',
                           )}
                         >
                           <Workflow className="size-4 text-muted-foreground shrink-0" aria-hidden="true" />
@@ -427,7 +438,7 @@ export function SearchCommandModal({
                               {flow.stepCount} steps · {flow.description}
                             </div>
                           </div>
-                        </button>
+                        </Button>
                       );
                     })}
                   </div>
@@ -446,14 +457,15 @@ export function SearchCommandModal({
                       const selected = idx === activeIndex;
                       const Icon = action.icon;
                       return (
-                        <button
+                        <Button
                           key={action.id}
                           type="button"
+                          variant="ghost"
                           onMouseEnter={() => setActiveIndex(idx)}
                           onClick={action.onSelect}
                           className={cn(
-                            'flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left transition-colors cursor-pointer',
-                            selected ? 'bg-accent text-accent-foreground' : 'hover:bg-muted/70',
+                            'flex h-auto w-full items-center justify-start gap-2.5 rounded-md px-2.5 py-2 text-left font-normal whitespace-normal',
+                            selected ? 'bg-accent text-accent-foreground hover:bg-accent' : 'hover:bg-muted/70',
                           )}
                         >
                           <Icon className="size-4 text-muted-foreground shrink-0" aria-hidden="true" />
@@ -465,7 +477,7 @@ export function SearchCommandModal({
                               {action.hint}
                             </div>
                           </div>
-                        </button>
+                        </Button>
                       );
                     })}
                   </div>

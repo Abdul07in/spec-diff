@@ -35,10 +35,18 @@ import { Badge } from '@/src/components/ui/badge';
 import { Button } from '@/src/components/ui/button';
 import { Card } from '@/src/components/ui/card';
 import { Input } from '@/src/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/src/components/ui/select';
 import { Separator } from '@/src/components/ui/separator';
 import { Slider } from '@/src/components/ui/slider';
 import { Tabs, TabsList, TabsTrigger } from '@/src/components/ui/tabs';
 import { Toggle } from '@/src/components/ui/toggle';
+import { ToggleGroup, ToggleGroupItem } from '@/src/components/ui/toggle-group';
 import { XRayAiPanel } from './XRayAiPanel';
 import { XRayBoxModel } from './XRayBoxModel';
 import { XRayDomTree } from './XRayDomTree';
@@ -52,6 +60,10 @@ import {
   SplitStageHeader,
   useSplitDrag,
 } from '../shared/ComparisonPrimitives';
+import { FixPromptDialog } from '../shared/FixPromptDialog';
+import { UnitToggle } from '../shared/UnitToggle';
+import { useUnit } from '../UnitProvider';
+import type { FixPromptDomChange } from '@/src/utils/fixPromptBuilder';
 import { compareXRaySnapshots, type XRayDiffReport } from '@/src/utils/xrayDiff';
 import {
   buildCombinedSnippet,
@@ -139,6 +151,7 @@ export function XRayComparePanel({
   inspectorWidth,
   onInspectorResizeStart,
 }: XRayComparePanelProps) {
+  const { fmtPair, fmtCoords, convertCss } = useUnit();
   const [sourceMode, setSourceMode] = useState<CompareSourceMode>('site-vs-site');
   const [viewportId, setViewportId] = useState('1280');
   const [stage, setStage] = useState<CompareStage>('idle');
@@ -211,6 +224,7 @@ export function XRayComparePanel({
   const [hoveredNodeId, setHoveredNodeId] = useState<number | null>(null);
   const [hoveredBoxBand, setHoveredBoxBand] = useState<XRayBoxBand>(null);
   const [aiOpen, setAiOpen] = useState(false);
+  const [fixPromptOpen, setFixPromptOpen] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -778,6 +792,97 @@ export function XRayComparePanel({
     [filteredDomDiffs, visibleDiffCount],
   );
 
+  const fixPromptPayload = useMemo((): {
+    region: DiffRegion;
+    targetSelector?: string;
+    domChanges: FixPromptDomChange[];
+  } | null => {
+    const activeRegion = selectedRegionId
+      ? regions.find((r) => r.id === selectedRegionId) ?? null
+      : null;
+
+    if (selectedNode) {
+      const matchedItem = domDiff?.items.find(
+        (item) =>
+          item.kind === 'changed' &&
+          (item.targetNodeId === selectedNode.id || item.selector === selectedNode.selector),
+      );
+      if (matchedItem && matchedItem.changes.length > 0) {
+        const w = Math.max(1, Math.round(selectedNode.rect.width));
+        const h = Math.max(1, Math.round(selectedNode.rect.height));
+        const areaPercent = diffWidth * diffHeight > 0 ? Math.min(100, ((w * h) / (diffWidth * diffHeight)) * 100) : 0;
+        const syntheticRegion: DiffRegion = {
+          id: `xray-node-${selectedNode.id}`,
+          index: activeRegion?.index ?? 1,
+          x: Math.max(0, Math.round(selectedNode.rect.x)),
+          y: Math.max(0, Math.round(selectedNode.rect.y)),
+          width: w,
+          height: h,
+          pixelCount: activeRegion?.pixelCount ?? w * h,
+          areaPercent: activeRegion?.areaPercent ?? areaPercent,
+          avgDelta: activeRegion?.avgDelta ?? 0,
+          maxDelta: activeRegion?.maxDelta ?? 0,
+          severity: activeRegion?.severity ?? 'major',
+          category: activeRegion?.category ?? 'Layout Shift',
+          label: formatNodeLabel(selectedNode),
+          description: `${matchedItem.changes.length} computed DOM/CSS propert${matchedItem.changes.length === 1 ? 'y' : 'ies'} changed between A (Baseline) and B (Target).`,
+          ignored: false,
+          targetSelector: selectedNode.selector,
+        };
+        return {
+          region: syntheticRegion,
+          targetSelector: selectedNode.selector,
+          domChanges: matchedItem.changes.map((c) => ({
+            selector: matchedItem.selector,
+            property: c.property,
+            baseline: c.baseline,
+            target: c.target,
+          })),
+        };
+      }
+      // If user clicked a node inside a selected diff region, keep using the active diff region
+      if (!activeRegion) return null;
+    }
+
+    if (!activeRegion) return null;
+
+    // Collect DOM/CSS changes for elements overlapping this diff region
+    const domChanges: FixPromptDomChange[] = [];
+    if (domDiff) {
+      const rx1 = activeRegion.x;
+      const ry1 = activeRegion.y;
+      const rx2 = rx1 + activeRegion.width;
+      const ry2 = ry1 + activeRegion.height;
+      for (const item of domDiff.items) {
+        if (item.kind !== 'changed' || item.targetNodeId === undefined) continue;
+        const node = targetNodeMap.get(item.targetNodeId);
+        if (!node) continue;
+        const nx1 = node.rect.x;
+        const ny1 = node.rect.y;
+        const nx2 = nx1 + node.rect.width;
+        const ny2 = ny1 + node.rect.height;
+        const overlaps = nx1 < rx2 && nx2 > rx1 && ny1 < ry2 && ny2 > ry1;
+        if (!overlaps) continue;
+        for (const c of item.changes) {
+          domChanges.push({
+            selector: item.selector,
+            property: c.property,
+            baseline: c.baseline,
+            target: c.target,
+          });
+          if (domChanges.length >= 15) break;
+        }
+        if (domChanges.length >= 15) break;
+      }
+    }
+
+    return {
+      region: activeRegion,
+      targetSelector: selectedNode?.selector || activeRegion.targetSelector,
+      domChanges,
+    };
+  }, [selectedNode, selectedRegionId, regions, domDiff, targetNodeMap, diffWidth, diffHeight]);
+
   const renderDiffBoxes = () => {
     if (!showDiffBoxes || regions.length === 0) return null;
     return (
@@ -825,7 +930,7 @@ export function XRayComparePanel({
                   style={{ backgroundColor: val }}
                 />
               )}
-              <span>{val}</span>
+              <span>{convertCss(val)}</span>
             </span>
           </div>
         ))}
@@ -922,14 +1027,15 @@ export function XRayComparePanel({
             ) : (
               <div className="space-y-1.5">
                 {regions.map((r) => (
-                  <button
+                  <Button
                     key={r.id}
                     type="button"
+                    variant="ghost"
                     onClick={() => handleSelectRegion(r)}
                     className={cn(
-                      'w-full text-left rounded-md border p-2.5 text-xs transition-colors cursor-pointer space-y-1',
+                      'h-auto w-full block text-left rounded-md border p-2.5 text-xs font-normal whitespace-normal space-y-1',
                       selectedRegionId === r.id
-                        ? 'border-primary bg-accent/50'
+                        ? 'border-primary bg-accent/50 hover:bg-accent/60'
                         : 'border-border bg-card hover:bg-muted/40',
                     )}
                   >
@@ -953,7 +1059,7 @@ export function XRayComparePanel({
                     <div className="font-mono text-[11px] text-muted-foreground tabular-nums">
                       {r.width}×{r.height} px · x:{r.x}, y:{r.y}
                     </div>
-                  </button>
+                  </Button>
                 ))}
               </div>
             )
@@ -971,22 +1077,24 @@ export function XRayComparePanel({
                           : domDiff.summary.removed;
                   const active = diffKindFilter === kind;
                   return (
-                    <button
+                    <Button
                       key={kind}
                       type="button"
+                      variant={active ? 'secondary' : 'outline'}
+                      size="xs"
                       onClick={() => {
                         setDiffKindFilter(kind);
                         setVisibleDiffCount(DOM_DIFF_PAGE_SIZE);
                       }}
                       className={cn(
-                        'rounded-md border px-2 py-0.5 text-[11px] font-medium cursor-pointer transition-colors capitalize',
+                        'h-6 rounded-md px-2 py-0.5 text-[11px] font-medium capitalize',
                         active
                           ? 'bg-accent text-accent-foreground border-primary/30'
                           : 'bg-card text-muted-foreground border-border hover:bg-muted',
                       )}
                     >
                       {kind} ({count})
-                    </button>
+                    </Button>
                   );
                 })}
               </div>
@@ -1013,13 +1121,14 @@ export function XRayComparePanel({
               ) : (
                 <div className="space-y-1.5">
                   {visibleDomDiffs.map((item) => (
-                    <button
+                    <Button
                       key={item.key}
                       type="button"
+                      variant="ghost"
                       onClick={() => {
                         if (item.targetNodeId) setSelectedNodeId(item.targetNodeId);
                       }}
-                      className="w-full text-left rounded-md border border-border bg-card hover:bg-muted/40 p-2.5 space-y-1.5 cursor-pointer"
+                      className="h-auto w-full block text-left rounded-md border border-border bg-card hover:bg-muted/40 p-2.5 space-y-1.5 font-normal whitespace-normal"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-mono text-[11px] font-medium text-primary truncate">
@@ -1043,14 +1152,14 @@ export function XRayComparePanel({
                           {item.changes.slice(0, 5).map((ch) => (
                             <div key={ch.property} className="truncate">
                               <span className="text-muted-foreground">{ch.property}: </span>
-                              <span className="text-rose-700 dark:text-rose-400 line-through">{ch.baseline}</span>
+                              <span className="text-rose-700 dark:text-rose-400 line-through">{convertCss(ch.baseline)}</span>
                               <span className="text-muted-foreground"> → </span>
-                              <span className="text-emerald-700 dark:text-emerald-400">{ch.target}</span>
+                              <span className="text-emerald-700 dark:text-emerald-400">{convertCss(ch.target)}</span>
                             </div>
                           ))}
                         </div>
                       )}
-                    </button>
+                    </Button>
                   ))}
 
                   {filteredDomDiffs.length > visibleDomDiffs.length && (
@@ -1091,7 +1200,7 @@ export function XRayComparePanel({
                   {formatNodeLabel(selectedNode)}
                 </span>
                 <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
-                  {Math.round(selectedNode.rect.width)}×{Math.round(selectedNode.rect.height)}
+                  {fmtPair(selectedNode.rect.width, selectedNode.rect.height)}
                 </span>
               </div>
               <code className="block truncate rounded-md border border-border bg-card px-2 py-1 font-mono text-[11px]">
@@ -1103,7 +1212,7 @@ export function XRayComparePanel({
                 {copiedKey === 'html' ? <Check className="size-3.5 text-emerald-700 dark:text-emerald-400" /> : <Copy className="size-3.5" />}
                 HTML
               </Button>
-              <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={() => void copyText(buildElementCssBlock(selectedNode, true), 'css')}>
+              <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={() => void copyText(convertCss(buildElementCssBlock(selectedNode, true)), 'css')}>
                 {copiedKey === 'css' ? <Check className="size-3.5 text-emerald-700 dark:text-emerald-400" /> : <Copy className="size-3.5" />}
                 CSS
               </Button>
@@ -1129,10 +1238,18 @@ export function XRayComparePanel({
         return (
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <div className="inline-flex rounded-md border border-border bg-muted/60 p-0.5 text-[11px]">
-                <button type="button" onClick={() => setHtmlMode('outer')} className={cn('px-2 py-0.5 rounded-sm cursor-pointer', htmlMode === 'outer' ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground')}>outer</button>
-                <button type="button" onClick={() => setHtmlMode('inner')} className={cn('px-2 py-0.5 rounded-sm cursor-pointer', htmlMode === 'inner' ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground')}>inner</button>
-              </div>
+              <ToggleGroup
+                type="single"
+                value={htmlMode}
+                onValueChange={(val) => {
+                  if (val === 'outer' || val === 'inner') setHtmlMode(val);
+                }}
+                aria-label="HTML mode"
+                className="inline-flex rounded-md border border-border bg-muted/60 p-0.5 gap-0"
+              >
+                <ToggleGroupItem value="outer" variant="default" size="sm" className="h-6 px-2 py-0.5 text-[11px] rounded-sm data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs">outer</ToggleGroupItem>
+                <ToggleGroupItem value="inner" variant="default" size="sm" className="h-6 px-2 py-0.5 text-[11px] rounded-sm data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs">inner</ToggleGroupItem>
+              </ToggleGroup>
               <Button type="button" variant="outline" size="xs" onClick={() => void copyText(formatted, 'html-c')}>
                 {copiedKey === 'html-c' ? <Check className="size-3 text-emerald-700 dark:text-emerald-400" /> : <Copy className="size-3" />}
                 Copy
@@ -1152,21 +1269,27 @@ export function XRayComparePanel({
               <Search className="size-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <Input value={cssQuery} onChange={(e) => setCssQuery(e.target.value)} placeholder="Search CSS..." className="h-8 pl-8 text-xs" />
             </div>
-            <div className="flex flex-wrap gap-1 border-b border-border pb-2">
+            <ToggleGroup
+              type="single"
+              value={styleSection}
+              onValueChange={(val) => {
+                if (val) setStyleSection(val as typeof styleSection);
+              }}
+              aria-label="Style section"
+              className="flex flex-wrap gap-1 w-full justify-start border-b border-border pb-2 rounded-none"
+            >
               {STYLE_SECTIONS.map((s) => (
-                <button
+                <ToggleGroupItem
                   key={s.id}
-                  type="button"
-                  onClick={() => setStyleSection(s.id)}
-                  className={cn(
-                    'rounded-md px-2 py-0.5 text-[11px] cursor-pointer',
-                    styleSection === s.id ? 'bg-accent text-accent-foreground border border-primary/25' : 'text-muted-foreground hover:bg-muted',
-                  )}
+                  value={s.id}
+                  variant="default"
+                  size="sm"
+                  className="h-6 rounded-md px-2 py-0.5 text-[11px] data-[state=on]:bg-accent data-[state=on]:text-accent-foreground data-[state=on]:border data-[state=on]:border-primary/25"
                 >
                   {s.label}
-                </button>
+                </ToggleGroupItem>
               ))}
-            </div>
+            </ToggleGroup>
             {styleSection === 'computed' && renderCssTable(selectedNode.computedStyles)}
             {styleSection === 'variables' && renderCssTable(selectedNode.cssVariables)}
             {styleSection === 'before' && (selectedNode.pseudoBefore ? renderCssTable(selectedNode.pseudoBefore.styles) : <p className="text-xs text-muted-foreground py-4 text-center">No ::before</p>)}
@@ -1228,9 +1351,9 @@ export function XRayComparePanel({
             <div className="text-xs font-medium text-muted-foreground">Ancestors</div>
             <div className="flex flex-wrap gap-1">
               {ancestorChain.map((a) => (
-                <button key={a.id} type="button" onClick={() => setSelectedNodeId(a.id)} className="font-mono text-[11px] rounded-sm border border-border bg-muted/40 px-1.5 py-0.5 hover:bg-muted cursor-pointer">
+                <Button key={a.id} type="button" variant="outline" size="xs" onClick={() => setSelectedNodeId(a.id)} className="h-6 font-mono text-[11px] rounded-sm bg-muted/40 px-1.5 py-0.5">
                   {a.tag}{a.domId ? `#${a.domId}` : ''}
-                </button>
+                </Button>
               ))}
             </div>
           </div>
@@ -1264,17 +1387,26 @@ export function XRayComparePanel({
           </Tabs>
 
           <div className="flex flex-wrap items-center gap-2">
-            <select
+            <Select
               value={viewportId}
               disabled={isLiveMode || stage === 'loading-live' || stage === 'comparing'}
-              onChange={(e) => setViewportId(e.target.value)}
-              aria-label="Comparison viewport"
-              className="h-8 rounded-md border border-input bg-background px-2 text-xs font-mono disabled:opacity-60"
+              onValueChange={setViewportId}
             >
-              {VIEWPORT_PRESETS.map((v) => (
-                <option key={v.id} value={v.id}>{v.label}</option>
-              ))}
-            </select>
+              <SelectTrigger
+                size="sm"
+                aria-label="Comparison viewport"
+                className="bg-background font-mono text-xs"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {VIEWPORT_PRESETS.map((v) => (
+                  <SelectItem key={v.id} value={v.id} className="font-mono text-xs">
+                    {v.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
 
             {isLiveMode ? (
               <>
@@ -1458,6 +1590,7 @@ export function XRayComparePanel({
               <Toggle pressed={showDims} onPressedChange={setShowDims} size="sm" variant="outline" className="h-7 px-2 text-xs data-[state=on]:bg-accent data-[state=on]:text-accent-foreground">
                 Dims
               </Toggle>
+              <UnitToggle testId="xray-compare-unit-toggle" />
               <Toggle
                 pressed={syncScroll}
                 onPressedChange={setSyncScroll}
@@ -1475,14 +1608,16 @@ export function XRayComparePanel({
                     <Button type="button" variant="ghost" size="icon-xs" aria-label="Zoom out" onClick={() => { setAutoFit(false); setZoom((z) => Math.max(0.1, Math.round((z - 0.1) * 100) / 100)); }}>
                       <Minus className="size-3.5" />
                     </Button>
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="xs"
                       onClick={() => setAutoFit(true)}
                       title="Click to fit side-by-side"
-                      className="font-mono text-xs tabular-nums min-w-[40px] text-center hover:text-primary cursor-pointer"
+                      className="h-7 font-mono text-xs tabular-nums min-w-[40px] px-1.5 text-center hover:text-primary"
                     >
                       {Math.round(zoom * 100)}%
-                    </button>
+                    </Button>
                     <Button type="button" variant="ghost" size="icon-xs" aria-label="Zoom in" onClick={() => { setAutoFit(false); setZoom((z) => Math.min(2, Math.round((z + 0.1) * 100) / 100)); }}>
                       <Plus className="size-3.5" />
                     </Button>
@@ -1526,8 +1661,12 @@ export function XRayComparePanel({
             hudStart={
               focusMode && hasResult && !isLiveMode ? (
                 <>
-                  <div
-                    role="group"
+                  <ToggleGroup
+                    type="single"
+                    value={viewMode}
+                    onValueChange={(val) => {
+                      if (val) setViewMode(val as ComparisonMode);
+                    }}
                     aria-label="X-Ray comparison view mode"
                     className="flex items-center gap-0.5 rounded-md bg-muted/80 p-0.5"
                   >
@@ -1540,44 +1679,34 @@ export function XRayComparePanel({
                       ] as const
                     ).map((m) => {
                       const Icon = m.icon;
-                      const active = viewMode === m.id;
                       return (
-                        <button
+                        <ToggleGroupItem
                           key={m.id}
-                          type="button"
-                          aria-pressed={active}
+                          value={m.id}
+                          variant="default"
+                          size="sm"
                           aria-label={m.label}
                           title={m.label}
-                          onClick={() => setViewMode(m.id)}
-                          className={cn(
-                            'inline-flex h-6 items-center gap-1 rounded px-1.5 text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap',
-                            active
-                              ? 'bg-card text-foreground shadow-xs'
-                              : 'text-muted-foreground hover:text-foreground',
-                          )}
+                          className="h-6 gap-1 rounded px-1.5 text-[11px] data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs"
                         >
                           <Icon className="size-3.5 shrink-0" aria-hidden="true" />
                           <span className="hidden md:inline">{m.label}</span>
-                        </button>
+                        </ToggleGroupItem>
                       );
                     })}
-                  </div>
+                  </ToggleGroup>
                   <span className="mx-0.5 h-4 w-px bg-border shrink-0" aria-hidden="true" />
-                  <button
-                    type="button"
-                    aria-pressed={showXRay}
+                  <Toggle
+                    pressed={showXRay}
+                    onPressedChange={setShowXRay}
+                    variant="default"
+                    size="sm"
                     aria-label="Toggle X-Ray overlay"
                     title="Toggle X-Ray overlay"
-                    onClick={() => setShowXRay((v) => !v)}
-                    className={cn(
-                      'inline-flex size-7 items-center justify-center rounded-md transition-colors cursor-pointer shrink-0',
-                      showXRay
-                        ? 'bg-accent text-accent-foreground'
-                        : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                    )}
+                    className="size-7 px-0 shrink-0"
                   >
                     <Grid3x3 className="size-3.5" aria-hidden="true" />
-                  </button>
+                  </Toggle>
                 </>
               ) : undefined
             }
@@ -1872,24 +2001,36 @@ export function XRayComparePanel({
                       </span>
                     </div>
                     <div key={`xnr-${selectedNode.id}`} className="animate-hero-overlay-in flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10px] text-muted-foreground tabular-nums">
-                      <span>
-                        x:{Math.round(selectedNode.rect.x)} y:{Math.round(selectedNode.rect.y)}
-                      </span>
-                      <span>
-                        {Math.round(selectedNode.rect.width)}&times;{Math.round(selectedNode.rect.height)}px
-                      </span>
+                      <span>{fmtCoords(selectedNode.rect.x, selectedNode.rect.y)}</span>
+                      <span>{fmtPair(selectedNode.rect.width, selectedNode.rect.height)}</span>
                       {selectedNode.computedStyles?.color && (
                         <span className="text-foreground/80">{selectedNode.computedStyles.color}</span>
                       )}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedNodeId(null)}
-                      aria-label="Clear selected element"
-                      className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-background/80 hover:text-foreground"
-                    >
-                      <X className="size-3.5" aria-hidden="true" />
-                    </button>
+                    <div className="flex items-center gap-1 shrink-0">
+                      {fixPromptPayload && (
+                        <Button
+                          type="button"
+                          size="xs"
+                          onClick={() => setFixPromptOpen(true)}
+                          data-testid="xray-fix-prompt-btn"
+                          className="h-6 gap-1 rounded-md px-2 font-mono text-[10px]"
+                        >
+                          <Sparkles className="size-3" aria-hidden="true" />
+                          Fix Prompt
+                        </Button>
+                      )}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-xs"
+                        onClick={() => setSelectedNodeId(null)}
+                        aria-label="Clear selected element"
+                        className="size-6 rounded-md text-muted-foreground hover:bg-background/80 hover:text-foreground"
+                      >
+                        <X className="size-3.5" aria-hidden="true" />
+                      </Button>
+                    </div>
                   </>
                 ) : activeRegion ? (
                   <>
@@ -1900,12 +2041,8 @@ export function XRayComparePanel({
                       </span>
                     </div>
                     <div key={`xrc-${activeRegion.id}`} className="animate-hero-overlay-in flex items-center gap-3 font-mono text-[10px] text-muted-foreground tabular-nums">
-                      <span>
-                        x:{activeRegion.x} y:{activeRegion.y}
-                      </span>
-                      <span>
-                        {activeRegion.width}&times;{activeRegion.height}px
-                      </span>
+                      <span>{fmtCoords(activeRegion.x, activeRegion.y)}</span>
+                      <span>{fmtPair(activeRegion.width, activeRegion.height)}</span>
                       <span>
                         &Delta;{' '}
                         <span className="font-medium text-rose-700 dark:text-rose-300">
@@ -1916,35 +2053,53 @@ export function XRayComparePanel({
                     <div className="flex items-center gap-1">
                       {regions.length > 1 && (
                         <div className="mr-1 inline-flex items-center gap-0.5 rounded-md bg-background/80 p-0.5 ring-1 ring-border">
-                          <button
+                          <Button
                             type="button"
+                            variant="ghost"
+                            size="icon-xs"
                             aria-label="Previous difference"
                             onClick={() => setSelectedRegionId(regions[(activeRegionIdx - 1 + regions.length) % regions.length].id)}
-                            className="inline-flex size-6 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
+                            className="size-6 rounded text-muted-foreground hover:bg-muted hover:text-foreground"
                           >
                             <ChevronLeft className="size-3.5" aria-hidden="true" />
-                          </button>
+                          </Button>
                           <span className="px-1 font-mono text-[10px] tabular-nums text-foreground">
                             {activeRegionIdx + 1}/{regions.length}
                           </span>
-                          <button
+                          <Button
                             type="button"
+                            variant="ghost"
+                            size="icon-xs"
                             aria-label="Next difference"
                             onClick={() => setSelectedRegionId(regions[(activeRegionIdx + 1) % regions.length].id)}
-                            className="inline-flex size-6 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
+                            className="size-6 rounded text-muted-foreground hover:bg-muted hover:text-foreground"
                           >
                             <ChevronRight className="size-3.5" aria-hidden="true" />
-                          </button>
+                          </Button>
                         </div>
                       )}
-                      <button
+                      {fixPromptPayload && (
+                        <Button
+                          type="button"
+                          size="xs"
+                          onClick={() => setFixPromptOpen(true)}
+                          data-testid="xray-fix-prompt-btn"
+                          className="h-6 gap-1 rounded-md px-2 font-mono text-[10px]"
+                        >
+                          <Sparkles className="size-3" aria-hidden="true" />
+                          Fix Prompt
+                        </Button>
+                      )}
+                      <Button
                         type="button"
+                        variant="ghost"
+                        size="icon-xs"
                         onClick={() => setSelectedRegionId(null)}
                         aria-label="Clear selected difference"
-                        className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-background/80 hover:text-foreground"
+                        className="size-6 rounded-md text-muted-foreground hover:bg-background/80 hover:text-foreground"
                       >
                         <X className="size-3.5" aria-hidden="true" />
-                      </button>
+                      </Button>
                     </div>
                   </>
                 ) : (
@@ -1996,23 +2151,23 @@ export function XRayComparePanel({
           style={{ ['--xray-panel-w' as string]: `${inspectorWidth}px` }}
         >
           <div className="flex items-center border-b border-border shrink-0">
-            <div className="flex flex-1 min-w-0 items-center overflow-x-auto px-1.5 pt-1 gap-0.5">
-              {INSPECTOR_TABS.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setInspectorTab(t.id)}
-                  className={cn(
-                    'shrink-0 px-2 py-2 text-[11px] font-medium border-b-2 transition-colors cursor-pointer whitespace-nowrap',
-                    inspectorTab === t.id
-                      ? 'border-primary text-foreground'
-                      : 'border-transparent text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  {t.label}
-                </button>
-              ))}
-            </div>
+            <Tabs
+              value={inspectorTab}
+              onValueChange={(val) => setInspectorTab(val as typeof inspectorTab)}
+              className="flex-1 min-w-0 gap-0"
+            >
+              <TabsList className="h-auto w-full justify-start overflow-x-auto rounded-none bg-transparent px-1.5 pt-1 pb-0 gap-0.5">
+                {INSPECTOR_TABS.map((t) => (
+                  <TabsTrigger
+                    key={t.id}
+                    value={t.id}
+                    className="shrink-0 rounded-none border-b-2 border-transparent px-2 py-2 text-[11px] font-medium data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-foreground"
+                  >
+                    {t.label}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
             <div className="flex items-center px-2 border-l border-border shrink-0">
               <Button
                 type="button"
@@ -2043,6 +2198,25 @@ export function XRayComparePanel({
         </>
         )}
       </div>
+
+      <FixPromptDialog
+        open={fixPromptOpen && Boolean(fixPromptPayload)}
+        onOpenChange={setFixPromptOpen}
+        title={resultTargetLabel || 'X-Ray Comparison'}
+        suite={resultSourceMode === 'site-vs-figma' ? 'X-Ray vs Figma' : 'X-Ray Compare'}
+        baselineLabel={resultBaselineLabel || 'Baseline'}
+        baselineUrl={resultSourceMode === 'site-vs-site' ? resultBaselineLabel : undefined}
+        actualLabel={resultTargetLabel || 'Target'}
+        actualUrl={resultTargetLabel || undefined}
+        baselineSrc={baselineImg}
+        actualSrc={targetImg}
+        diffSrc={diffImg || undefined}
+        imageWidth={diffWidth}
+        imageHeight={diffHeight}
+        region={fixPromptPayload?.region ?? null}
+        targetSelector={fixPromptPayload?.targetSelector}
+        domChanges={fixPromptPayload?.domChanges}
+      />
     </div>
   );
 }

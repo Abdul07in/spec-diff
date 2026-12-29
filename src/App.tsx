@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/src/components/ui/button';
 import { useTheme } from './components/ThemeProvider';
+import { useUnit } from './components/UnitProvider';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { Sidebar, type ActiveTab } from './components/Sidebar';
 import type { EditRunPayload } from './components/EditRunModal';
@@ -49,7 +50,12 @@ import {
 import { evictDiffWorkerCache } from './utils/diffRunner';
 import { mergeRegionAnnotations } from './utils/issueExport';
 import { apiPost } from './lib/apiClient';
-import { buildStudioUrl, siteCaptureResponseSchema } from './schemas';
+import {
+  buildStudioUrl,
+  parseStudioTab,
+  sanitizeRunParam,
+  siteCaptureResponseSchema,
+} from './schemas';
 import { useStudioStore } from './stores';
 import {
   DEFAULT_DIFF_OPTIONS,
@@ -258,6 +264,7 @@ export default function App({
   initialRunId?: string;
 } = {}) {
   const { resolvedTheme, toggleTheme } = useTheme();
+  const { fmtPair } = useUnit();
   const {
     activeTab,
     mobileNavOpen,
@@ -403,6 +410,11 @@ export default function App({
   const requestedRunIdRef = useRef<string | undefined>(initialRunId);
 
   useEffect(() => {
+    if (typeof window !== 'undefined' && window.location.pathname === '/studio') {
+      const params = new URLSearchParams(window.location.search);
+      setActiveTab(parseStudioTab(params.get('tab')));
+      return;
+    }
     setActiveTab(initialTab);
   }, [initialTab, setActiveTab]);
 
@@ -413,6 +425,22 @@ export default function App({
       setActiveRunId(initialRunId);
     }
   }, [initialRunId, setActiveRunId]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onPopState = () => {
+      if (window.location.pathname !== '/studio') return;
+      const params = new URLSearchParams(window.location.search);
+      const nextTab = parseStudioTab(params.get('tab'));
+      const nextRunId = sanitizeRunParam(params.get('run'));
+      setActiveTab(nextTab);
+      if (nextRunId && runsRef.current.some((r) => r.id === nextRunId)) {
+        setActiveRunId(nextRunId);
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [setActiveTab, setActiveRunId]);
 
   useEffect(() => {
     try {
@@ -737,10 +765,14 @@ export default function App({
 
   const handleSelectRun = (runId: string) => {
     setHasInteracted(true);
+    const currentTab = useStudioStore.getState().activeTab;
+    const nextTab: ActiveTab =
+      currentTab === 'report' || currentTab === 'scripts' ? currentTab : 'compare';
     setActiveRunId(runId);
+    setActiveTab(nextTab);
     setSelectedRegionId(null);
     setDrawMaskMode(false);
-    syncStudioUrl(useStudioStore.getState().activeTab, runId, 'replace');
+    syncStudioUrl(nextTab, runId, currentTab === nextTab ? 'replace' : 'push');
   };
 
   const handleAddMask = (mask: MaskRect) => {
@@ -821,8 +853,10 @@ export default function App({
       const next = prev.filter((r) => r.id !== runId);
       if (runId === activeRunId && next.length > 0) {
         setActiveRunId(next[0].id);
+        syncStudioUrl(useStudioStore.getState().activeTab, next[0].id, 'replace');
       } else if (next.length === 0) {
         setActiveRunId('');
+        syncStudioUrl(useStudioStore.getState().activeTab, null, 'replace');
       }
       saveRuns(next);
       return next;
@@ -1142,6 +1176,8 @@ export default function App({
         };
         setRuns((prev) => [placeholderRun, ...prev]);
         setActiveRunId(runId);
+        setActiveTab('compare');
+        syncStudioUrl('compare', runId, 'push');
       }
 
       const legs: CaptureJobLeg[] = isDual && payload.baselineUrl
@@ -1343,6 +1379,7 @@ export default function App({
       setRuns((prev) => [liveRun, ...prev]);
       setActiveRunId(id);
       setActiveTab('compare');
+      syncStudioUrl('compare', id, 'push');
       void notify('success', 'Live comparison opened');
       return;
     }
@@ -1428,6 +1465,7 @@ export default function App({
     setActiveRunId(id);
     setSelectedRegionId(null);
     setActiveTab('compare');
+    syncStudioUrl('compare', id, 'push');
     void notify('success', `Diff complete: ${result.matchPercent.toFixed(2)}% match`);
   };
 
@@ -2027,7 +2065,7 @@ export default function App({
               );
             })}
             <div className="ml-auto hidden sm:flex items-center gap-2 text-[11px] text-muted-foreground tabular-nums whitespace-nowrap shrink-0">
-              <span>{activeRun.width}×{activeRun.height}</span>
+              <span>{fmtPair(activeRun.width, activeRun.height)}</span>
               <span aria-hidden="true">·</span>
               <span className="font-mono">
                 {activeRun.isLiveFrame ? 'Live frame' : `${activeRun.mismatchPercent.toFixed(2)}% diff`}

@@ -20,6 +20,9 @@ import {
   RotateCcw,
   Scan,
 } from 'lucide-react';
+import { Button } from '@/src/components/ui/button';
+import { Toggle } from '@/src/components/ui/toggle';
+import { ToggleGroup, ToggleGroupItem } from '@/src/components/ui/toggle-group';
 import { cn } from '@/src/lib/utils';
 import {
   CANVAS_MAX_ZOOM,
@@ -438,109 +441,115 @@ export function InfiniteCanvas({
             </>
           )}
           {/* Tool switcher: Pointer vs Hand pan */}
-          <button
-            type="button"
-            onClick={() => setTool('pointer')}
-            title="Select / interact tool (V)"
-            aria-label="Pointer tool"
-            aria-pressed={effectiveTool === 'pointer'}
-            className={cn(
-              'inline-flex size-7 items-center justify-center rounded-md transition-colors cursor-pointer shrink-0',
-              effectiveTool === 'pointer'
-                ? 'bg-accent text-accent-foreground'
-                : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-            )}
+          <ToggleGroup
+            type="single"
+            value={effectiveTool}
+            onValueChange={(val) => {
+              if (val === 'pointer' || val === 'hand') setTool(val);
+            }}
+            aria-label="Canvas tool"
+            className="flex items-center gap-0.5 shrink-0"
           >
-            <MousePointer2 className="size-3.5" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setTool('hand')}
-            title="Hand pan tool (H or hold Space)"
-            aria-label="Hand pan tool"
-            aria-pressed={effectiveTool === 'hand'}
-            className={cn(
-              'inline-flex size-7 items-center justify-center rounded-md transition-colors cursor-pointer shrink-0',
-              effectiveTool === 'hand'
-                ? 'bg-accent text-accent-foreground'
-                : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-            )}
-          >
-            <Hand className="size-3.5" aria-hidden="true" />
-          </button>
+            <ToggleGroupItem
+              value="pointer"
+              variant="default"
+              size="sm"
+              title="Select / interact tool (V)"
+              aria-label="Pointer tool"
+              className="size-7 px-0 shrink-0"
+            >
+              <MousePointer2 className="size-3.5" aria-hidden="true" />
+            </ToggleGroupItem>
+            <ToggleGroupItem
+              value="hand"
+              variant="default"
+              size="sm"
+              title="Hand pan tool (H or hold Space)"
+              aria-label="Hand pan tool"
+              className="size-7 px-0 shrink-0"
+            >
+              <Hand className="size-3.5" aria-hidden="true" />
+            </ToggleGroupItem>
+          </ToggleGroup>
 
           <span className="mx-1 h-4 w-px bg-border shrink-0" aria-hidden="true" />
 
           {/* Zoom controls */}
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-xs"
             onClick={() => zoomByStep(-0.15)}
             title="Zoom out (Ctrl + scroll)"
             aria-label="Zoom out"
-            className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer shrink-0"
+            className="text-muted-foreground hover:text-foreground shrink-0"
           >
             <Minus className="size-3.5" aria-hidden="true" />
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="ghost"
+            size="xs"
             onClick={resetView}
             title="Reset zoom to 100% (Shift+0)"
             aria-label={`${Math.round(zoom * 100)}% — reset zoom to 100%`}
             data-testid="canvas-zoom-readout"
-            className="inline-flex h-7 min-w-[46px] items-center justify-center rounded-md px-1.5 font-mono text-[11px] font-medium tabular-nums text-foreground hover:bg-muted transition-colors cursor-pointer shrink-0"
+            className="min-w-[46px] px-1.5 font-mono text-[11px] tabular-nums text-foreground shrink-0"
           >
             {Math.round(zoom * 100)}%
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-xs"
             onClick={() => zoomByStep(0.15)}
             title="Zoom in (Ctrl + scroll)"
             aria-label="Zoom in"
-            className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer shrink-0"
+            className="text-muted-foreground hover:text-foreground shrink-0"
           >
             <Plus className="size-3.5" aria-hidden="true" />
-          </button>
+          </Button>
 
           <span className="mx-1 h-4 w-px bg-border shrink-0" aria-hidden="true" />
 
           {/* Fit & Reset */}
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="xs"
             onClick={fitContentToViewport}
             title="Fit content to canvas (Shift+1)"
             aria-label="Fit to canvas"
             data-testid="canvas-fit-button"
-            className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="gap-1 px-2 text-[11px] text-muted-foreground hover:text-foreground shrink-0"
           >
             <Scan className="size-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">Fit</span>
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-xs"
             onClick={resetView}
             title="Reset pan and zoom (Shift+0)"
             aria-label="Reset view"
-            className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer shrink-0"
+            className="text-muted-foreground hover:text-foreground shrink-0"
           >
             <RotateCcw className="size-3.5" aria-hidden="true" />
-          </button>
+          </Button>
 
           {onToggleFocusMode && (
             <>
               <span className="mx-1 h-4 w-px bg-border shrink-0" aria-hidden="true" />
-              <button
-                type="button"
-                onClick={onToggleFocusMode}
+              <Toggle
+                pressed={focusMode}
+                onPressedChange={() => onToggleFocusMode()}
+                variant="default"
+                size="sm"
                 title={focusMode ? 'Exit focus canvas (\\)' : 'Expand canvas full screen (\\)'}
                 aria-label={focusMode ? 'Exit focus mode' : 'Enter focus mode'}
-                aria-pressed={focusMode}
                 data-testid="canvas-focus-button"
-                className={cn(
-                  'inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0',
-                  focusMode
-                    ? 'bg-primary text-primary-foreground hover:opacity-90'
-                    : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                )}
+                className="h-7 gap-1 px-2 text-[11px] shrink-0 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
               >
                 {focusMode ? (
                   <Minimize2 className="size-3.5" aria-hidden="true" />
@@ -548,7 +557,7 @@ export function InfiniteCanvas({
                   <Maximize2 className="size-3.5" aria-hidden="true" />
                 )}
                 <span className="hidden sm:inline">{focusMode ? 'Exit' : 'Focus'}</span>
-              </button>
+              </Toggle>
             </>
           )}
         </div>

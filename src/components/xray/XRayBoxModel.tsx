@@ -2,6 +2,7 @@
 
 import { Card } from '@/src/components/ui/card';
 import { cn } from '@/src/lib/utils';
+import { useUnit } from '../UnitProvider';
 import type { XRayBoxBand, XRayNode } from '@/src/types/xray';
 
 interface XRayBoxModelProps {
@@ -10,18 +11,20 @@ interface XRayBoxModelProps {
   onHoverBand: (band: XRayBoxBand) => void;
 }
 
-function fmt(n: number): string {
-  if (!Number.isFinite(n) || n === 0) return '–';
-  return `${Math.round(n * 10) / 10}`;
-}
-
 export function XRayBoxModel({ node, hoveredBand, onHoverBand }: XRayBoxModelProps) {
+  const { fmt, fmtPair, unit } = useUnit();
   const { margin, border, padding, content } = node.boxModel;
+  const fmtEdge = (n: number): string => {
+    if (!Number.isFinite(n) || n === 0) return '–';
+    return fmt(n, { includeUnit: false, roundPx: false, maxDecimals: 2 });
+  };
+  const fmtTrbl = (t: number, r: number, b: number, l: number): string =>
+    `${fmtEdge(t)} / ${fmtEdge(r)} / ${fmtEdge(b)} / ${fmtEdge(l)}`;
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-        <span>Hover any layer to highlight it on the canvas</span>
+        <span>Hover any layer to highlight ({unit})</span>
         <span className="font-mono text-foreground">{node.layout.boxSizing}</span>
       </div>
 
@@ -39,10 +42,10 @@ export function XRayBoxModel({ node, hoveredBand, onHoverBand }: XRayBoxModelPro
         <span className="absolute left-2 top-1 text-[9px] uppercase tracking-wider text-orange-700/90 dark:text-orange-300/90">
           margin
         </span>
-        <span className="absolute left-1/2 top-1 -translate-x-1/2">{fmt(margin.top)}</span>
-        <span className="absolute right-2 top-1/2 -translate-y-1/2">{fmt(margin.right)}</span>
-        <span className="absolute left-1/2 bottom-1 -translate-x-1/2">{fmt(margin.bottom)}</span>
-        <span className="absolute left-2 top-1/2 -translate-y-1/2">{fmt(margin.left)}</span>
+        <span className="absolute left-1/2 top-1 -translate-x-1/2">{fmtEdge(margin.top)}</span>
+        <span className="absolute right-2 top-1/2 -translate-y-1/2">{fmtEdge(margin.right)}</span>
+        <span className="absolute left-1/2 bottom-1 -translate-x-1/2">{fmtEdge(margin.bottom)}</span>
+        <span className="absolute left-2 top-1/2 -translate-y-1/2">{fmtEdge(margin.left)}</span>
 
         {/* Border */}
         <div
@@ -61,10 +64,10 @@ export function XRayBoxModel({ node, hoveredBand, onHoverBand }: XRayBoxModelPro
           <span className="absolute left-2 top-1 text-[9px] uppercase tracking-wider text-amber-700/90 dark:text-amber-300/90">
             border
           </span>
-          <span className="absolute left-1/2 top-1 -translate-x-1/2">{fmt(border.top)}</span>
-          <span className="absolute right-2 top-1/2 -translate-y-1/2">{fmt(border.right)}</span>
-          <span className="absolute left-1/2 bottom-1 -translate-x-1/2">{fmt(border.bottom)}</span>
-          <span className="absolute left-2 top-1/2 -translate-y-1/2">{fmt(border.left)}</span>
+          <span className="absolute left-1/2 top-1 -translate-x-1/2">{fmtEdge(border.top)}</span>
+          <span className="absolute right-2 top-1/2 -translate-y-1/2">{fmtEdge(border.right)}</span>
+          <span className="absolute left-1/2 bottom-1 -translate-x-1/2">{fmtEdge(border.bottom)}</span>
+          <span className="absolute left-2 top-1/2 -translate-y-1/2">{fmtEdge(border.left)}</span>
 
           {/* Padding */}
           <div
@@ -83,10 +86,10 @@ export function XRayBoxModel({ node, hoveredBand, onHoverBand }: XRayBoxModelPro
             <span className="absolute left-2 top-1 text-[9px] uppercase tracking-wider text-emerald-700/90 dark:text-emerald-300/90">
               padding
             </span>
-            <span className="absolute left-1/2 top-1 -translate-x-1/2">{fmt(padding.top)}</span>
-            <span className="absolute right-2 top-1/2 -translate-y-1/2">{fmt(padding.right)}</span>
-            <span className="absolute left-1/2 bottom-1 -translate-x-1/2">{fmt(padding.bottom)}</span>
-            <span className="absolute left-2 top-1/2 -translate-y-1/2">{fmt(padding.left)}</span>
+            <span className="absolute left-1/2 top-1 -translate-x-1/2">{fmtEdge(padding.top)}</span>
+            <span className="absolute right-2 top-1/2 -translate-y-1/2">{fmtEdge(padding.right)}</span>
+            <span className="absolute left-1/2 bottom-1 -translate-x-1/2">{fmtEdge(padding.bottom)}</span>
+            <span className="absolute left-2 top-1/2 -translate-y-1/2">{fmtEdge(padding.left)}</span>
 
             {/* Content */}
             <div
@@ -102,7 +105,7 @@ export function XRayBoxModel({ node, hoveredBand, onHoverBand }: XRayBoxModelPro
                   : 'border-primary/40 bg-accent text-accent-foreground',
               )}
             >
-              {Math.round(content.width)} × {Math.round(content.height)}
+              {fmtPair(content.width, content.height, ' × ')}
             </div>
           </div>
         </div>
@@ -113,25 +116,25 @@ export function XRayBoxModel({ node, hoveredBand, onHoverBand }: XRayBoxModelPro
         <Card className="p-2.5 gap-0.5 shadow-none bg-muted/40">
           <div className="font-sans text-[11px] text-muted-foreground">Rendered box</div>
           <div className="text-foreground font-medium tabular-nums">
-            {Math.round(node.rect.width)} × {Math.round(node.rect.height)} px
+            {fmtPair(node.rect.width, node.rect.height, ' × ')}
           </div>
         </Card>
         <Card className="p-2.5 gap-0.5 shadow-none bg-muted/40">
           <div className="font-sans text-[11px] text-muted-foreground">Offset (X, Y)</div>
           <div className="text-foreground font-medium tabular-nums">
-            {Math.round(node.rect.x)}, {Math.round(node.rect.y)} px
+            {fmt(node.rect.x, { includeUnit: false })}, {fmt(node.rect.y)}
           </div>
         </Card>
         <Card className="p-2.5 gap-0.5 shadow-none bg-muted/40">
           <div className="font-sans text-[11px] text-orange-700 dark:text-orange-400">Margin TRBL</div>
           <div className="text-foreground tabular-nums">
-            {margin.top} / {margin.right} / {margin.bottom} / {margin.left}
+            {fmtTrbl(margin.top, margin.right, margin.bottom, margin.left)}
           </div>
         </Card>
         <Card className="p-2.5 gap-0.5 shadow-none bg-muted/40">
           <div className="font-sans text-[11px] text-emerald-700 dark:text-emerald-400">Padding TRBL</div>
           <div className="text-foreground tabular-nums">
-            {padding.top} / {padding.right} / {padding.bottom} / {padding.left}
+            {fmtTrbl(padding.top, padding.right, padding.bottom, padding.left)}
           </div>
         </Card>
       </div>

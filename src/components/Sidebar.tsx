@@ -92,15 +92,16 @@ export function Sidebar({
       >
         <div className={cn('flex items-center gap-2 min-w-0', isCollapsed && 'justify-center')}>
           {isCollapsed && onToggleCollapse ? (
-            <button
+            <Button
               type="button"
+              size="icon-xs"
               onClick={onToggleCollapse}
               title="SpecDiff — click to expand menu"
               aria-label="Expand navigation menu"
-              className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground shadow-xs hover:opacity-90 transition-opacity cursor-pointer shrink-0"
+              className="size-7 rounded-md shrink-0"
             >
               <ScanEye className="size-4" aria-hidden="true" />
-            </button>
+            </Button>
           ) : (
             <Link
               href="/"
@@ -147,19 +148,20 @@ export function Sidebar({
             <Search className="size-4" aria-hidden="true" />
           </Button>
         ) : (
-          <button
+          <Button
             type="button"
+            variant="outline"
             onClick={() => {
               onOpenSearch();
               onCloseMobile();
             }}
             data-testid="sidebar-search-button"
-            className="flex w-full h-9 items-center gap-2 rounded-md border border-border bg-background/70 px-2.5 text-[13px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+            className="w-full h-9 justify-start gap-2 bg-background/70 px-2.5 text-[13px] font-normal text-muted-foreground shadow-none hover:bg-muted hover:text-foreground"
           >
             <Search className="size-3.5 shrink-0" aria-hidden="true" />
             <span className="flex-1 truncate text-left">Search tests...</span>
             <kbd className="font-mono text-[10px] text-muted-foreground shrink-0">⌘K</kbd>
-          </button>
+          </Button>
         )}
       </div>
 
@@ -290,7 +292,6 @@ export function Sidebar({
                         variant="ghost"
                         onClick={() => {
                           onSelectRun(run.id);
-                          onSelectTab('compare');
                           onCloseMobile();
                         }}
                         className={cn(
@@ -327,16 +328,18 @@ export function Sidebar({
                     );
                   })}
                   {runs.length > MAX_RECENT_RUNS && (
-                    <button
+                    <Button
                       type="button"
+                      variant="link"
+                      size="xs"
                       onClick={() => {
                         onSelectTab('history');
                         onCloseMobile();
                       }}
-                      className="w-full px-2.5 pt-2 pb-1 text-left text-xs font-medium text-primary hover:underline cursor-pointer"
+                      className="w-full justify-start px-2.5 pt-2 pb-1 text-left text-xs font-medium"
                     >
                       View all {runs.length} runs →
-                    </button>
+                    </Button>
                   )}
                 </>
               )}

@@ -12,6 +12,7 @@ import {
   Radio,
   ScanSearch,
   ShieldCheck,
+  Sparkles,
   Trash2,
   XCircle,
 } from 'lucide-react';
@@ -20,8 +21,9 @@ import { Button } from '@/src/components/ui/button';
 import { Card } from '@/src/components/ui/card';
 import { Input } from '@/src/components/ui/input';
 import { Label } from '@/src/components/ui/label';
-import { ScrollArea } from '@/src/components/ui/scroll-area';
 import { Separator } from '@/src/components/ui/separator';
+import { Textarea } from '@/src/components/ui/textarea';
+import { ToggleGroup, ToggleGroupItem } from '@/src/components/ui/toggle-group';
 import {
   Tooltip,
   TooltipContent,
@@ -33,6 +35,7 @@ import {
   formatRunIssuesMarkdown,
   getIssueStatusLabel,
 } from '../utils/issueExport';
+import { useUnit } from './UnitProvider';
 import type {
   DefectSeverity,
   DiffRegion,
@@ -53,6 +56,7 @@ interface InspectorRailProps {
   onRemoveMask: (maskId: string) => void;
   onUpdateRegionAnnotation?: (regionId: string, patch: RegionAnnotationPatch) => void;
   onOpenInXRay?: (url: string, selector?: string) => void;
+  onOpenFixPrompt?: (region: DiffRegion) => void;
   antialiasedPixels: number;
   ignoredPixels: number;
   durationMs: number;
@@ -99,10 +103,12 @@ export function InspectorRail({
   onRemoveMask,
   onUpdateRegionAnnotation,
   onOpenInXRay,
+  onOpenFixPrompt,
   antialiasedPixels,
   ignoredPixels,
   durationMs,
 }: InspectorRailProps) {
+  const { unit, remBase, fmtCoords, fmtPair, fmt } = useUnit();
   const [sevFilter, setSevFilter] = useState<'all' | DefectSeverity>('all');
   const [copiedRegionId, setCopiedRegionId] = useState<string | null>(null);
   const [exportedAll, setExportedAll] = useState(false);
@@ -117,7 +123,7 @@ export function InspectorRail({
   const xrayUrl = run.actualMeta.url || run.baselineMeta.url;
 
   const handleCopyIssue = async (region: DiffRegion) => {
-    const md = formatRegionIssueMarkdown(run, region);
+    const md = formatRegionIssueMarkdown(run, region, { unit, remBase });
     try {
       await navigator.clipboard.writeText(md);
     } catch {
@@ -130,7 +136,7 @@ export function InspectorRail({
   };
 
   const handleExportAllIssues = async () => {
-    const md = formatRunIssuesMarkdown(run);
+    const md = formatRunIssuesMarkdown(run, { unit, remBase });
     try {
       const slug = run.title
         .toLowerCase()
@@ -264,34 +270,30 @@ export function InspectorRail({
           )}
         </div>
 
-        <div
-          role="group"
+        <ToggleGroup
+          type="single"
+          value={sevFilter}
+          onValueChange={(val) => {
+            if (val) setSevFilter(val as 'all' | DefectSeverity);
+          }}
           aria-label="Filter differences by severity"
           className="grid w-full grid-cols-4 h-8 items-center rounded-md bg-muted p-0.5 text-muted-foreground"
         >
-          {(['all', 'critical', 'major', 'minor'] as const).map((level) => {
-            const active = sevFilter === level;
-            return (
-              <button
-                key={level}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setSevFilter(level)}
-                className={cn(
-                  'inline-flex h-7 items-center justify-center rounded-sm capitalize text-[11px] font-medium px-1 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
-                  active
-                    ? 'bg-card text-foreground shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {level}
-              </button>
-            );
-          })}
-        </div>
+          {(['all', 'critical', 'major', 'minor'] as const).map((level) => (
+            <ToggleGroupItem
+              key={level}
+              value={level}
+              variant="default"
+              size="sm"
+              className="h-7 rounded-sm capitalize text-[11px] font-medium px-1 data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs"
+            >
+              {level}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
       </div>
 
-      <ScrollArea className="flex-1 min-h-0">
+      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
         {run.isLiveFrame ? (
           <div className="p-4 text-xs text-muted-foreground leading-relaxed">
             Live iframe preview lets you visually compare hosted environments side by side. Attach screenshot captures to run automated pixel-to-pixel defect clustering.
@@ -326,10 +328,11 @@ export function InspectorRail({
                   )}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
                       onClick={() => onSelectRegion(active ? null : region.id)}
-                      className="text-left flex-1 min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm cursor-pointer"
+                      className="h-auto block text-left flex-1 min-w-0 px-0 py-0 font-normal whitespace-normal rounded-sm hover:bg-transparent"
                       data-testid={`region-row-${region.index}`}
                     >
                       <div className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -357,10 +360,10 @@ export function InspectorRail({
                       <div className="mt-1.5 text-xs text-muted-foreground leading-snug">
                         {region.description}
                       </div>
-                      <div className="mt-1.5 flex items-center gap-2 font-mono text-[11px] tabular-nums text-muted-foreground">
-                        <span className="truncate">
-                          x:{region.x} y:{region.y} · {region.width}×{region.height}px · {region.areaPercent.toFixed(2)}%
-                        </span>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] tabular-nums text-muted-foreground">
+                        <span>{fmtCoords(region.x, region.y)}</span>
+                        <span>· {fmtPair(region.width, region.height)}</span>
+                        <span>· {region.areaPercent.toFixed(2)}%</span>
                         {hasAnnotation && !active && (
                           <MessageSquareText
                             className="size-3 shrink-0 text-primary"
@@ -368,7 +371,7 @@ export function InspectorRail({
                           />
                         )}
                       </div>
-                    </button>
+                    </Button>
                     <Tooltip>
                       <TooltipTrigger asChild>
                         <Button
@@ -391,9 +394,9 @@ export function InspectorRail({
                     <div className="mt-3 pt-3 border-t border-border/80 space-y-3">
                       <div className="rounded-md border border-border bg-background/80 p-2.5 space-y-1.5 text-[11px]">
                         <div className="font-semibold text-foreground">Element & Region Context</div>
-                        <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-muted-foreground font-mono tabular-nums">
-                          <span>Pos: {region.x}, {region.y}px</span>
-                          <span>Size: {region.width}×{region.height}px</span>
+                        <div className="flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground font-mono tabular-nums">
+                          <span>Pos: {fmt(region.x, { includeUnit: false })}, {fmt(region.y)}</span>
+                          <span>Size: {fmtPair(region.width, region.height)}</span>
                           <span>Area: {region.areaPercent.toFixed(2)}%</span>
                           <span>Pixels: {region.pixelCount.toLocaleString()}</span>
                         </div>
@@ -406,6 +409,19 @@ export function InspectorRail({
                           </div>
                         )}
                       </div>
+
+                      {onOpenFixPrompt && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => onOpenFixPrompt(region)}
+                          className="h-7 w-full px-2.5 text-[11px] gap-1.5"
+                          data-testid="inspector-fix-prompt-btn"
+                        >
+                          <Sparkles className="size-3.5 shrink-0" aria-hidden="true" />
+                          Copy Fix Prompt with Screenshot
+                        </Button>
+                      )}
 
                       <div className="flex items-center gap-2">
                         {xrayUrl && onOpenInXRay && (
@@ -445,26 +461,33 @@ export function InspectorRail({
                         <div className="space-y-2.5">
                           <div className="space-y-1">
                             <Label className="text-[11px] text-muted-foreground">Issue Status</Label>
-                            <div className="grid grid-cols-3 gap-1.5">
+                            <ToggleGroup
+                              type="single"
+                              value={issueStatus}
+                              onValueChange={(val) => {
+                                if (!val) return;
+                                onUpdateRegionAnnotation(region.id, {
+                                  issueStatus: val as IssueStatus,
+                                });
+                              }}
+                              aria-label="Issue status"
+                              className="grid w-full grid-cols-3 gap-1.5"
+                            >
                               {(['open', 'accepted', 'fixed'] as const).map((statusOption) => (
-                                <button
+                                <ToggleGroupItem
                                   key={statusOption}
-                                  type="button"
-                                  onClick={() =>
-                                    onUpdateRegionAnnotation(region.id, {
-                                      issueStatus: statusOption,
-                                    })
-                                  }
-                                  aria-pressed={issueStatus === statusOption}
+                                  value={statusOption}
+                                  variant="outline"
+                                  size="sm"
                                   className={cn(
-                                    'h-7 rounded-md border text-[11px] font-medium transition-colors cursor-pointer',
+                                    'h-7 w-full rounded-md border text-[11px] font-medium transition-colors',
                                     issueStatusClasses(statusOption, issueStatus === statusOption),
                                   )}
                                 >
                                   {getIssueStatusLabel(statusOption)}
-                                </button>
+                                </ToggleGroupItem>
                               ))}
-                            </div>
+                            </ToggleGroup>
                           </div>
 
                           <div className="space-y-1">
@@ -495,7 +518,7 @@ export function InspectorRail({
                             >
                               Reviewer note
                             </Label>
-                            <textarea
+                            <Textarea
                               id={`region-note-${region.id}`}
                               rows={2}
                               value={region.note ?? ''}
@@ -505,7 +528,7 @@ export function InspectorRail({
                                 })
                               }
                               placeholder="Add context for your teammate or issue tracker..."
-                              className="w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring resize-y"
+                              className="field-sizing-fixed min-h-14 bg-background px-2.5 py-1.5 text-xs resize-y"
                             />
                           </div>
                         </div>
@@ -517,7 +540,7 @@ export function InspectorRail({
             })}
           </div>
         )}
-      </ScrollArea>
+      </div>
 
       {/* Active ignore masks section */}
       {run.masks.length > 0 && (

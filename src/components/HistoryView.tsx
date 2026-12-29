@@ -276,13 +276,14 @@ export function HistoryView({
                     data-state={isActive ? 'selected' : undefined}
                   >
                     <TableCell className="px-4">
-                      <button
+                      <Button
                         type="button"
+                        variant="ghost"
                         onClick={() => onOpenRun(run.id)}
-                        className="text-left hover:text-primary transition-colors font-medium text-foreground block cursor-pointer"
+                        className="h-auto p-0 text-left font-medium text-foreground hover:bg-transparent hover:text-primary justify-start"
                       >
                         {run.title}
-                      </button>
+                      </Button>
                       <div className="text-[11px] text-muted-foreground mt-0.5">
                         {run.suite} · {run.actualMeta.name}
                       </div>

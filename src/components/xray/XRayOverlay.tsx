@@ -1,7 +1,8 @@
 'use client';
 
 import { useMemo } from 'react';
-import { computeBandLabel, computeHighlightBoxes, formatNodeLabel } from '@/src/utils/xrayHelpers';
+import { computeHighlightBoxes, formatNodeLabel } from '@/src/utils/xrayHelpers';
+import { useUnit } from '../UnitProvider';
 import type { XRayBoxBand, XRayMode, XRayNode, XRaySnapshot } from '@/src/types/xray';
 
 interface XRayOverlayProps {
@@ -27,6 +28,7 @@ export function XRayOverlay({
   showBoxGuides,
   maxNodes,
 }: XRayOverlayProps) {
+  const { fmt, fmtPair } = useUnit();
   const docW = Math.max(1, snapshot.documentSize.width);
   const docH = Math.max(1, snapshot.documentSize.height);
   const isWireframeMode = snapshot.source === 'live-app';
@@ -63,11 +65,16 @@ export function XRayOverlay({
 
   const badgeText = useMemo(() => {
     if (!activeNode) return '';
-    const bandNote = hoveredBoxBand ? computeBandLabel(hoveredBoxBand, activeNode) : null;
-    if (bandNote) return bandNote;
+    if (hoveredBoxBand) {
+      if (hoveredBoxBand === 'content') {
+        return `content ${fmtPair(activeNode.boxModel.content.width, activeNode.boxModel.content.height)}`;
+      }
+      const edges = activeNode.boxModel[hoveredBoxBand];
+      return `${hoveredBoxBand} ${fmt(edges.top, { includeUnit: false })} ${fmt(edges.right, { includeUnit: false })} ${fmt(edges.bottom, { includeUnit: false })} ${fmt(edges.left)}`;
+    }
     const base = formatNodeLabel(activeNode);
-    return `${base}  ${Math.round(activeNode.rect.width)}×${Math.round(activeNode.rect.height)}`;
-  }, [activeNode, hoveredBoxBand]);
+    return `${base}  ${fmtPair(activeNode.rect.width, activeNode.rect.height)}`;
+  }, [activeNode, hoveredBoxBand, fmt, fmtPair]);
 
   return (
     <div
@@ -178,7 +185,7 @@ export function XRayOverlay({
               >
                 {isGrid ? 'grid' : 'flex'}
                 {showDimensions && n.rect.width >= 110
-                  ? ` ${Math.round(n.rect.width)}×${Math.round(n.rect.height)}`
+                  ? ` ${fmtPair(n.rect.width, n.rect.height)}`
                   : ''}
               </div>
             );

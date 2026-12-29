@@ -93,10 +93,11 @@ export function CaptureJobsTray({
     >
       {/* Header bar */}
       <div className="flex items-center justify-between gap-2 border-b border-border bg-card px-3.5 py-2.5">
-        <button
+        <Button
           type="button"
+          variant="ghost"
           onClick={onToggleExpanded}
-          className="flex flex-1 min-w-0 items-center gap-2 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+          className="h-auto flex flex-1 min-w-0 items-center justify-start gap-2 p-0 text-left font-normal hover:bg-transparent rounded-sm"
           aria-expanded={expanded}
         >
           {activeCount > 0 ? (
@@ -111,7 +112,7 @@ export function CaptureJobsTray({
               ? `Capturing ${activeCount} task${activeCount > 1 ? 's' : ''} · ${avgProgress}%`
               : `${jobs.length} capture task${jobs.length > 1 ? 's' : ''} finished`}
           </span>
-        </button>
+        </Button>
 
         <div className="flex items-center gap-1 shrink-0">
           {finishedCount > 0 && expanded && (

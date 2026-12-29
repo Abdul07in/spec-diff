@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, Search } from 'lucide-react';
 import { Badge } from '@/src/components/ui/badge';
+import { Button } from '@/src/components/ui/button';
 import { Input } from '@/src/components/ui/input';
 import { cn } from '@/src/lib/utils';
 import { findAncestorChain } from '@/src/utils/xrayHelpers';
@@ -95,25 +96,28 @@ export function XRayDomTree({
           style={{ paddingLeft: matchingIds ? 6 : Math.min(depth * 12 + 4, 160) }}
         >
           {hasChildren && !matchingIds ? (
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon-xs"
               onClick={(e) => {
                 e.stopPropagation();
                 toggleExpand(nodeId);
               }}
               aria-label={isExpanded ? `Collapse ${node.tag}` : `Expand ${node.tag}`}
-              className="flex size-4 items-center justify-center text-muted-foreground hover:text-foreground shrink-0 cursor-pointer"
+              className="size-4 p-0 text-muted-foreground hover:text-foreground hover:bg-transparent shrink-0"
             >
               {isExpanded ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
-            </button>
+            </Button>
           ) : (
             <span className="size-4 shrink-0" />
           )}
 
-          <button
+          <Button
             type="button"
+            variant="ghost"
             onClick={() => onSelectNode(nodeId)}
-            className="flex flex-1 min-w-0 items-center gap-1 text-left truncate cursor-pointer"
+            className="h-auto flex flex-1 min-w-0 items-center justify-start gap-1 p-0 text-left font-normal truncate hover:bg-transparent"
           >
             <span className="text-primary shrink-0">&lt;{node.tag}</span>
             {node.domId && <span className="text-amber-700 dark:text-amber-400 shrink-0">#{node.domId}</span>}
@@ -144,7 +148,7 @@ export function XRayDomTree({
                 iframe
               </Badge>
             )}
-          </button>
+          </Button>
         </div>
 
         {hasChildren && isExpanded && !matchingIds && (

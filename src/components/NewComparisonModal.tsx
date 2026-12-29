@@ -719,13 +719,15 @@ export function NewComparisonModal({
                 <div className="flex items-center justify-between gap-2">
                   <Label htmlFor="cmp-selector">Element / Area Selector (Optional)</Label>
                   {targetSelector && (
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="xs"
                       onClick={() => setTargetSelector('')}
-                      className="text-[11px] text-muted-foreground hover:text-foreground cursor-pointer"
+                      className="h-5 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
                     >
                       Clear
-                    </button>
+                    </Button>
                   )}
                 </div>
                 <Input
@@ -740,18 +742,20 @@ export function NewComparisonModal({
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-[11px] text-muted-foreground">Quick target:</span>
                   {(['header', 'nav', 'main', 'footer'] as const).map((preset) => (
-                    <button
+                    <Button
                       key={preset}
                       type="button"
+                      variant="outline"
+                      size="xs"
                       onClick={() => setTargetSelector(preset)}
-                      className={`px-2 py-0.5 rounded-md border text-[11px] font-mono transition-colors cursor-pointer ${
+                      className={`h-6 px-2 py-0.5 text-[11px] font-mono ${
                         targetSelector.trim() === preset
-                          ? 'border-primary/40 bg-primary/10 text-primary'
-                          : 'border-border bg-background text-muted-foreground hover:text-foreground hover:bg-muted/60'
+                          ? 'border-primary/40 bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary'
+                          : 'bg-background text-muted-foreground hover:text-foreground hover:bg-muted/60'
                       }`}
                     >
                       {preset}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               </div>
@@ -795,16 +799,17 @@ export function NewComparisonModal({
                       <>
                         Upload your Figma PNG/JPG/SVG export below, or{' '}
                         {onOpenSettings ? (
-                          <button
+                          <Button
                             type="button"
+                            variant="link"
                             onClick={() => {
                               onClose();
                               onOpenSettings();
                             }}
-                            className="text-primary font-medium hover:underline cursor-pointer"
+                            className="h-auto p-0 text-xs font-medium align-baseline"
                           >
                             connect Figma in Settings
-                          </button>
+                          </Button>
                         ) : (
                           'connect Figma in Settings'
                         )}{' '}
@@ -1121,16 +1126,18 @@ export function NewComparisonModal({
                   Need to check after a click, login, modal, or filter?
                 </span>
               </div>
-              <button
+              <Button
                 type="button"
+                variant="link"
+                size="xs"
                 onClick={() => {
                   onClose();
                   onOpenFlows();
                 }}
-                className="shrink-0 font-medium text-primary hover:underline cursor-pointer"
+                className="h-auto p-0 shrink-0 font-medium"
               >
                 Use Automated Flows
-              </button>
+              </Button>
             </div>
           )}
 
